@@ -252,9 +252,68 @@ pipeline {
 
                             $composeFile = Join-Path $env:WORKSPACE "deployment/$($env:DEPLOYMENT_ENVIRONMENT)/compose.yaml"
                             $env:IMAGE_TAG = "$($env:DEPLOYMENT_ENVIRONMENT)-$env:APP_VERSION"
+                            $composeArguments = @(
+                                '--project-name', "whichbin-$env:DEPLOYMENT_ENVIRONMENT",
+                                '--file', $composeFile
+                            )
+                            $apiContainer = @(docker compose @composeArguments ps --all -q whichbin-api)
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Could not find the current API container for $env:DEPLOYMENT_ENVIRONMENT."
+                            }
+
+                            $environmentPrefix = "$env:DEPLOYMENT_ENVIRONMENT-"
+                            $currentImageId = $null
+                            $backupTag = $null
+                            if ($apiContainer.Count -gt 0) {
+                                $currentImage = docker inspect --format '{{.Config.Image}}' $apiContainer[0]
+                                if ($LASTEXITCODE -ne 0 -or
+                                    -not $currentImage -or
+                                    -not $currentImage.StartsWith("whichbin-api:$environmentPrefix")) {
+                                    throw "Could not identify the version tag of the current API image for $env:DEPLOYMENT_ENVIRONMENT."
+                                }
+
+                                $currentImageTag = $currentImage -replace '^whichbin-api:', ''
+                                $backupTag = "$currentImageTag-backup"
+                                $currentImageId = docker inspect --format '{{.Image}}' $apiContainer[0]
+                                if ($LASTEXITCODE -ne 0 -or -not $currentImageId) {
+                                    throw "Could not inspect the current API image for $env:DEPLOYMENT_ENVIRONMENT."
+                                }
+                            } else {
+                                Write-Output "No existing API container for $env:DEPLOYMENT_ENVIRONMENT; skipping backup rotation."
+                            }
+
                             docker compose --project-name "whichbin-$env:DEPLOYMENT_ENVIRONMENT" --file $composeFile up -d --build --remove-orphans
                             if ($LASTEXITCODE -ne 0) {
                                 throw "Docker Compose deployment failed for $env:DEPLOYMENT_ENVIRONMENT."
+                            }
+
+                            if ($currentImageId) {
+                                $backupImage = "whichbin-api:$backupTag"
+                                docker image tag $currentImageId $backupImage
+                                if ($LASTEXITCODE -ne 0) {
+                                    throw "Could not tag the previous API image as $backupTag after successful deployment."
+                                }
+                            }
+
+                            $apiImages = @(docker image ls --format '{{.Repository}}:{{.Tag}}' whichbin-api)
+                            if ($LASTEXITCODE -ne 0) {
+                                throw "Could not list API images after deploying $env:DEPLOYMENT_ENVIRONMENT."
+                            }
+                            $backupToKeep = $backupTag
+                            foreach ($imageReference in $apiImages) {
+                                $imageTag = $imageReference -replace '^whichbin-api:', ''
+                                if ($imageTag.StartsWith($environmentPrefix) -and $imageTag -ne $env:IMAGE_TAG) {
+                                    $isBackup = $imageTag -eq "$($env:DEPLOYMENT_ENVIRONMENT)-backup" -or
+                                        $imageTag.EndsWith('-backup')
+                                    if ($isBackup -and -not $backupToKeep) {
+                                        $backupToKeep = $imageTag
+                                    } elseif (-not $isBackup -or $imageTag -ne $backupToKeep) {
+                                        docker image rm $imageReference
+                                        if ($LASTEXITCODE -ne 0) {
+                                            throw "Could not remove obsolete API image $imageReference."
+                                        }
+                                    }
+                                }
                             }
                         } finally {
                             Remove-Item -LiteralPath $tempPfxPath -Force -ErrorAction SilentlyContinue
