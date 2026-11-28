@@ -141,7 +141,7 @@ The deployment files are split into three Compose projects:
 - `deployment/staging/compose.yaml`: staging API and a separate MySQL container/volume.
 - `deployment/nginx/compose.yaml`: standalone NGINX, independent of both API deployments.
 
-The API stacks use four pre-created Docker networks: each API and its database share their environment's `*-internal` network; NGINX and the corresponding API share their `*-proxy` network. Consequently, deploying one API Compose project does not restart the other API or NGINX. Production reuses the existing `whichbinorlando_mysql_data` volume; staging gets its own `whichbin-staging-mysql-data` volume.
+The API stacks use six pre-created Docker networks: each API and its database share their environment's `*-internal` network; NGINX and the corresponding API share their `*-proxy` network; each database also joins a dedicated `*-db-host` bridge network so Docker Desktop can publish its host port. Only the matching database joins that extra network, and its host port remains bound to loopback. Consequently, deploying one API Compose project does not restart the other API or NGINX. Production reuses the existing `whichbinorlando_mysql_data` volume; staging gets its own `whichbin-staging-mysql-data` volume.
 
 MySQL is also published to the Docker host's loopback interface for on-demand SQL access. Connect to production at `127.0.0.1:3307` and staging at `127.0.0.1:3308`, using the corresponding environment's MySQL credentials.
 
@@ -169,8 +169,10 @@ From the repository root in an elevated PowerShell terminal, create the external
 ```powershell
 docker network create --internal whichbin-production-internal
 docker network create whichbin-production-proxy
+docker network create whichbin-production-db-host
 docker network create --internal whichbin-staging-internal
 docker network create whichbin-staging-proxy
+docker network create whichbin-staging-db-host
 New-Item -ItemType Directory -Force -Path 'C:\WhichBin\nginx\certs'
 ```
 

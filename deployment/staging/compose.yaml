@@ -13,6 +13,7 @@ services:
       - mysql_data:/var/lib/mysql
     networks:
       - staging-internal
+      - staging-db-host
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 10s
@@ -50,6 +51,9 @@ volumes:
 networks:
   staging-internal:
     name: whichbin-staging-internal
+    external: true
+  staging-db-host:
+    name: whichbin-staging-db-host
     external: true
   staging-proxy:
     name: whichbin-staging-proxy
