@@ -7,10 +7,13 @@ services:
       MYSQL_USER: ${DB_USERNAME}
       MYSQL_PASSWORD: ${DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
       - production-internal
+      - production-db-host
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 10s
@@ -49,6 +52,9 @@ volumes:
 networks:
   production-internal:
     name: whichbin-production-internal
+    external: true
+  production-db-host:
+    name: whichbin-production-db-host
     external: true
   production-proxy:
     name: whichbin-production-proxy

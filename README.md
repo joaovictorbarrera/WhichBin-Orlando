@@ -55,6 +55,42 @@ Create a Spring Boot run configuration through **Run → Edit Configurations →
 
 The API is available at <http://localhost:5000/api/> and its documentation at <http://localhost:5000/api/swagger-ui/index.html>.
 
+### Default development administrator
+
+The API includes a DEV-only data initializer that automatically
+creates the default administrator account when it does not already
+exist.
+
+To enable administrator initialization during local development:
+
+1. Open the Spring Boot run configuration in IntelliJ IDEA.
+2. Set the active profile to `dev`.
+3. Add the following environment variables using the administrator
+   credentials provided in the team's Text → creds channel.
+
+   | Name | Value |
+   | --- | --- |
+   | `APP_DEV_ADMIN_EMAIL` | Default administrator email |
+   | `APP_DEV_ADMIN_PASSWORD` | Default administrator password |
+
+4. Start the API and check the console for one of the following messages:
+
+   - `DEV administrator account created successfully.`
+   - `DEV administrator account already exists.`
+
+The initializer preserves existing accounts and securely hashes
+passwords before saving new accounts.
+
+If credentials are missing, administrator initialization is skipped.
+To disable initialization explicitly, set `APP_DEV_ADMIN_ENABLED`
+to `false`.
+
+The initializer requires the `dev` profile and is excluded when
+the `prod`, `production`, or `test` profile is active.
+
+Never activate the DEV profile against a production or staging
+database. Do not commit administrator credentials to the repository.
+
 ### Run the frontend
 
 Open the `whichbin-client` folder in Visual Studio Code. In **Terminal → New Terminal**, run:
@@ -105,7 +141,9 @@ The deployment files are split into three Compose projects:
 - `deployment/staging/compose.yaml`: staging API and a separate MySQL container/volume.
 - `deployment/nginx/compose.yaml`: standalone NGINX, independent of both API deployments.
 
-The API stacks use four pre-created Docker networks: each API and its database share their environment's `*-internal` network; NGINX and the corresponding API share their `*-proxy` network. Consequently, deploying one API Compose project does not restart the other API or NGINX. Production reuses the existing `whichbinorlando_mysql_data` volume; staging gets its own `whichbin-staging-mysql-data` volume.
+The API stacks use six pre-created Docker networks: each API and its database share their environment's `*-internal` network; NGINX and the corresponding API share their `*-proxy` network; each database also joins a dedicated `*-db-host` bridge network so Docker Desktop can publish its host port. Only the matching database joins that extra network, and its host port remains bound to loopback. Consequently, deploying one API Compose project does not restart the other API or NGINX. Production reuses the existing `whichbinorlando_mysql_data` volume; staging gets its own `whichbin-staging-mysql-data` volume.
+
+MySQL is also published to the Docker host's loopback interface for on-demand SQL access. Connect to production at `127.0.0.1:3307` and staging at `127.0.0.1:3308`, using the corresponding environment's MySQL credentials.
 
 ### One-time Docker host setup
 
@@ -131,8 +169,10 @@ From the repository root in an elevated PowerShell terminal, create the external
 ```powershell
 docker network create --internal whichbin-production-internal
 docker network create whichbin-production-proxy
+docker network create whichbin-production-db-host
 docker network create --internal whichbin-staging-internal
 docker network create whichbin-staging-proxy
+docker network create whichbin-staging-db-host
 New-Item -ItemType Directory -Force -Path 'C:\WhichBin\nginx\certs'
 ```
 
