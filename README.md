@@ -143,6 +143,8 @@ The deployment files are split into three Compose projects:
 
 The API stacks use four pre-created Docker networks: each API and its database share their environment's `*-internal` network; NGINX and the corresponding API share their `*-proxy` network. Consequently, deploying one API Compose project does not restart the other API or NGINX. Production reuses the existing `whichbinorlando_mysql_data` volume; staging gets its own `whichbin-staging-mysql-data` volume.
 
+MySQL is also published to the Docker host's loopback interface for on-demand SQL access. Connect to production at `127.0.0.1:3307` and staging at `127.0.0.1:3308`, using the corresponding environment's MySQL credentials.
+
 ### One-time Docker host setup
 
 #### Host requirements
