@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class TriviaChallengeService {
@@ -26,19 +27,13 @@ public class TriviaChallengeService {
         return triviaChallengeRepository.findByActiveTrueOrderByIdAsc();
     }
 
-    // Returns active challenges only, with pagination.
-    public Page<TriviaChallenge> getActiveChallenges(Pageable pageable) {
-        return triviaChallengeRepository.findByActiveTrue(pageable);
-    }
-
     // Returns all challenges, including inactive ones.
     public List<TriviaChallenge> getAllChallenges() {
         return triviaChallengeRepository.findAll();
     }
 
-    // Returns all challenges with pagination.
-    public Page<TriviaChallenge> getAllChallenges(Pageable pageable) {
-        return triviaChallengeRepository.findAll(pageable);
+    public Page<TriviaChallenge> searchChallenges(boolean includeInactive, String searchText, Pageable pageable) {
+        return triviaChallengeRepository.search(includeInactive, searchText.strip().toLowerCase(Locale.ROOT), pageable);
     }
 
     // Returns one challenge only if it is active.

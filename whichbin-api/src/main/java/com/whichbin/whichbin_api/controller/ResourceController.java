@@ -41,6 +41,7 @@ public class ResourceController {
     // Returns educational resources with pagination.
     @GetMapping
     public PaginatedResponse<Resource> getAllResources(
+            @RequestParam(name = "searchText", defaultValue = "") String searchText,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize) {
 
@@ -58,7 +59,7 @@ public class ResourceController {
         );
 
         Page<Resource> resourcePage =
-                resourceService.getAllResources(pageable);
+                resourceService.searchResources(searchText, pageable);
 
         return new PaginatedResponse<>(
                 resourcePage.getNumber() + 1,
@@ -109,6 +110,7 @@ public class ResourceController {
     // Public route: returns active trivia challenges with pagination.
     @GetMapping("/trivia/challenges")
     public PaginatedResponse<TriviaChallenge> getActiveTriviaChallenges(
+            @RequestParam(name = "searchText", defaultValue = "") String searchText,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "5") int pageSize) {
 
@@ -126,7 +128,7 @@ public class ResourceController {
         );
 
         Page<TriviaChallenge> challengePage =
-                triviaChallengeService.getActiveChallenges(pageable);
+                triviaChallengeService.searchChallenges(false, searchText, pageable);
 
         return new PaginatedResponse<>(
                 challengePage.getNumber() + 1,
@@ -141,6 +143,7 @@ public class ResourceController {
     @Authenticated
     @GetMapping("/trivia/challenges/all")
     public PaginatedResponse<TriviaChallenge> getAllTriviaChallenges(
+            @RequestParam(name = "searchText", defaultValue = "") String searchText,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize) {
 
@@ -158,7 +161,7 @@ public class ResourceController {
         );
 
         Page<TriviaChallenge> challengePage =
-                triviaChallengeService.getAllChallenges(pageable);
+                triviaChallengeService.searchChallenges(true, searchText, pageable);
 
         return new PaginatedResponse<>(
                 challengePage.getNumber() + 1,

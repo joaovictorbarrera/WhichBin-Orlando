@@ -43,7 +43,8 @@ export async function getAnnouncementsPaged(
   page: number,
   pageSize: number,
   type?: AnnouncementType,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  searchText?: string
 ): Promise<PaginatedResponse<Announcement>> {
   const params = new URLSearchParams({
     page: String(page),
@@ -52,6 +53,10 @@ export async function getAnnouncementsPaged(
 
   if (type) {
     params.set('type', type)
+  }
+
+  if (searchText) {
+    params.set('searchText', searchText)
   }
 
   const response = await apiFetch(`announcements?${params}`, {
@@ -86,7 +91,8 @@ export async function getAllAnnouncementsPaged(
   page: number,
   pageSize: number,
   type?: AnnouncementType,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  searchText?: string
 ): Promise<PaginatedResponse<Announcement>> {
   const params = new URLSearchParams({
     page: String(page),
@@ -95,6 +101,10 @@ export async function getAllAnnouncementsPaged(
 
   if (type) {
     params.set('type', type)
+  }
+
+  if (searchText) {
+    params.set('searchText', searchText)
   }
 
   const response = await apiFetch(`announcements/all?${params}`, {

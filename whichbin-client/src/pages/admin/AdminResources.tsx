@@ -1,3 +1,4 @@
+import CollectionSearch from '../../components/CollectionSearch'
 import CollectionState from '../../components/CollectionState'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
@@ -133,6 +134,7 @@ export default function AdminResources() {
         const [loading, setLoading] = useState(true)
         const [error, setError] = useState(false)
 
+        const [searchText, setSearchText] = useState('')
         const [currentPage, setCurrentPage] = useState(1)
         const [pageSize, setPageSize] = useState(10)
         const [totalItems, setTotalItems] = useState<number | null>(null)
@@ -221,7 +223,8 @@ export default function AdminResources() {
                                 const result = await getAllTriviaChallenges(
                                         triviaCurrentPage,
                                         triviaPageSize,
-                                        controller.signal
+                                        controller.signal,
+                                        searchText
                                 )
 
                                 if (controller.signal.aborted) {
@@ -270,7 +273,7 @@ export default function AdminResources() {
                 return () => {
                         controller.abort()
                 }
-        }, [triviaCurrentPage, triviaPageSize, triviaRefresh])
+        }, [triviaCurrentPage, triviaPageSize, triviaRefresh, searchText])
 
         useEffect(() => {
                 const controller = new AbortController()
@@ -282,7 +285,8 @@ export default function AdminResources() {
                         const result = await getResources(
                                 currentPage,
                                 pageSize,
-                                controller.signal
+                                controller.signal,
+                                searchText
                         )
 
                         if (controller.signal.aborted) {
@@ -305,7 +309,7 @@ export default function AdminResources() {
                 return () => {
                         controller.abort()
                 }
-        }, [currentPage, pageSize, resourceRefresh])
+        }, [currentPage, pageSize, resourceRefresh, searchText])
 
         function handlePageChange(page: number) {
                 setCurrentPage(page)
@@ -988,6 +992,16 @@ export default function AdminResources() {
                                         </button>
                                 </section>
 
+                                <CollectionSearch
+                                  label="Search resources"
+                                  disabled={Boolean(editingResource || editingTrivia || editingTriviaChallenge) || showChallengeForm}
+                                  onSearch={(query) => {
+                                    setSearchText(query)
+                                    setCurrentPage(1)
+                                    setTriviaCurrentPage(1)
+                                  }}
+                                />
+
                                 <div className="admin-resources-content">
 
                                         {showAddForm && !editingResource && (
@@ -1020,7 +1034,7 @@ export default function AdminResources() {
                                         {!loading &&
                                                 !error &&
                                                 resources.length === 0 && (
-                                                        <CollectionState state="empty" name="resources" description="No resources have been created yet." />
+                                                        <CollectionState state="empty" name="resources" description={searchText ? "No resources match your search." : "No resources have been created yet."} />
                                                 )}
 
                                         {!loading &&
@@ -1161,7 +1175,7 @@ export default function AdminResources() {
                                         {!triviaLoading &&
                                                 !triviaError &&
                                                 triviaChallenges.length === 0 && (
-                                                        <CollectionState state="empty" name="trivia challenges" description="No trivia challenges have been created yet." />
+                                                        <CollectionState state="empty" name="trivia challenges" description={searchText ? "No trivia challenges match your search." : "No trivia challenges have been created yet."} />
                                                 )}
 
                                         {!triviaLoading &&

@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -18,8 +19,8 @@ public class ResourceService {
         this.resourceRepository = resourceRepository;
     }
 
-    public Page<Resource> getAllResources(Pageable pageable) {
-        return resourceRepository.findAll(pageable);
+    public Page<Resource> searchResources(String searchText, Pageable pageable) {
+        return resourceRepository.search(searchText.strip().toLowerCase(Locale.ROOT), pageable);
     }
 
     public Optional<Resource> getResourceById(Long id) {

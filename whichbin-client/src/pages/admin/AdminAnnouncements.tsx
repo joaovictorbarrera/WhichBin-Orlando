@@ -1,3 +1,4 @@
+import CollectionSearch from '../../components/CollectionSearch'
 import CollectionState from '../../components/CollectionState'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -38,6 +39,7 @@ function AdminAnnouncements() {
   const [hasLoaded, setHasLoaded] = useState(false)
   const [error, setError] = useState(false)
   const announcementLoadRequest = useRef(0)
+  const [searchText, setSearchText] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [totalItems, setTotalItems] = useState<number>()
@@ -74,7 +76,8 @@ function AdminAnnouncements() {
         currentPage,
         pageSize,
         type,
-        signal
+        signal,
+        searchText
     )
 
     if (requestId !== announcementLoadRequest.current) {
@@ -96,7 +99,7 @@ function AdminAnnouncements() {
       setLoading(false)
     }
   }
-  }, [currentPage, pageSize])
+  }, [currentPage, pageSize, searchText])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -488,6 +491,14 @@ async function handleConfirmDelete() {
             </p>
           </div>
 
+          <CollectionSearch
+            label="Search announcements"
+            onSearch={(query) => {
+              setSearchText(query)
+              setCurrentPage(1)
+            }}
+          />
+
           <div className="admin-announcements-list-tools">
             <label htmlFor="admin-announcements-type-filter">Type</label>
             <select
@@ -525,7 +536,7 @@ async function handleConfirmDelete() {
         {!loading && !error && announcements.length === 0 && (
           <CollectionState state="empty" name="announcements" description={null}>
             <p>
-              {announcementFilter
+              {searchText ? 'No announcements match your search.' : announcementFilter
                 ? 'No announcements match the selected type.'
                 : 'No announcements have been created yet.'}
             </p>

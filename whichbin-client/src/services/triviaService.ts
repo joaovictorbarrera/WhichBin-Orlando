@@ -136,11 +136,17 @@ export async function getTriviaChallenges(): Promise<TriviaChallenge[] | null> {
 export async function getPaginatedTriviaChallenges(
   page: number,
   pageSize: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  searchText?: string
 ): Promise<PaginatedResponse<TriviaChallenge> | null> {
   try {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+    if (searchText) {
+      params.set('searchText', searchText)
+    }
+
     const response = await apiFetch(
-      `resources/trivia/challenges?page=${page}&pageSize=${pageSize}`,
+      `resources/trivia/challenges?${params}`,
       {
         signal,
       }
@@ -164,11 +170,17 @@ export async function getPaginatedTriviaChallenges(
 export async function getAllTriviaChallenges(
   page: number,
   pageSize: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  searchText?: string
 ): Promise<PaginatedResponse<TriviaChallenge> | null> {
   try {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+    if (searchText) {
+      params.set('searchText', searchText)
+    }
+
     const response = await apiFetch(
-      `resources/trivia/challenges/all?page=${page}&pageSize=${pageSize}`,
+      `resources/trivia/challenges/all?${params}`,
       {
         signal,
       }

@@ -89,6 +89,21 @@ class ResourceControllerTest {
     }
 
     @Test
+    void shouldSearchBeforePaginatingResources() throws Exception {
+        saveResource("Glass Guide");
+        saveResource("Paper Guide");
+        saveResource("Glass Preparation");
+
+        mockMvc.perform(get("/resources")
+                        .param("searchText", "  GLASS  ")
+                        .param("page", "2")
+                        .param("pageSize", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.items[0].title").value("Glass Preparation"));
+    }
+
+    @Test
     void shouldRejectInvalidPaginationParameters() throws Exception {
 
         mockMvc.perform(get("/resources")

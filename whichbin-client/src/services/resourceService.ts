@@ -30,13 +30,18 @@ export type CreateResourceRequest = {
 export async function getResources(
   page: number,
   pageSize: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  searchText?: string
 ): Promise<PaginatedResponse<Resource> | null> {
   try {
     const params = new URLSearchParams({
       page: String(page),
       pageSize: String(pageSize),
     })
+
+    if (searchText) {
+      params.set('searchText', searchText)
+    }
 
     const response = await apiFetch(`resources?${params.toString()}`, {
       signal,
