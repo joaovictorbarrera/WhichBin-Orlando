@@ -123,7 +123,7 @@ describe('admin users pagination', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search users by name or email' }), {
       target: { value: '  page1@example.com  ' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Search', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: /^Search$/ }))
     await waitFor(() => {
       expect(fetchUsers).toHaveBeenCalledWith(1, 5, expect.any(AbortSignal), 'page1@example.com')
     })
