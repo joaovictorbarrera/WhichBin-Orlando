@@ -134,11 +134,108 @@ describe('admin users pagination', () => {
       expect(fetchUsers).toHaveBeenLastCalledWith(1, 5, expect.any(AbortSignal), '')
     })
 
-    fireEvent.change(within(pagination).getByRole('combobox', { name: 'Select page size' }), {
+    const paginationAfterSearch = await screen.findByRole('navigation', { name: 'Pagination Navigation' })
+    fireEvent.change(within(paginationAfterSearch).getByRole('combobox', { name: 'Select page size' }), {
       target: { value: '10' },
     })
     await waitFor(() => {
       expect(fetchUsers).toHaveBeenCalledWith(1, 10, expect.any(AbortSignal), '')
+    })
+  })
+
+  describe('pagination while searching', () => {
+    it('hides admin users pagination until the search results load', async () => {
+      vi.mocked(fetchUsers).mockResolvedValue({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      render(<MemoryRouter><AdminUsers /></MemoryRouter>)
+      await screen.findByRole('navigation', { name: 'Pagination Navigation' })
+
+      let resolveSearch: (page: typeof emptyPage) => void = () => {}
+      vi.mocked(fetchUsers).mockImplementationOnce(
+        () => new Promise((resolve) => { resolveSearch = resolve })
+      )
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search users by name or email' }), {
+        target: { value: 'alex' },
+      })
+
+      expect(screen.queryByRole('navigation', { name: 'Pagination Navigation' })).not.toBeInTheDocument()
+      await waitFor(() => expect(fetchUsers).toHaveBeenCalledTimes(2))
+      resolveSearch({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      expect(await screen.findByRole('navigation', { name: 'Pagination Navigation' })).toBeInTheDocument()
+    })
+
+    it('hides admin announcements pagination until the search results load', async () => {
+      vi.mocked(getAllAnnouncementsPaged).mockResolvedValue({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      render(<MemoryRouter><AdminAnnouncements /></MemoryRouter>)
+      await screen.findByRole('navigation', { name: 'Pagination Navigation' })
+
+      let resolveSearch: (page: typeof emptyPage) => void = () => {}
+      vi.mocked(getAllAnnouncementsPaged).mockImplementationOnce(
+        () => new Promise((resolve) => { resolveSearch = resolve })
+      )
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search announcements' }), {
+        target: { value: 'schedule' },
+      })
+
+      expect(screen.queryByRole('navigation', { name: 'Pagination Navigation' })).not.toBeInTheDocument()
+      await waitFor(() => expect(getAllAnnouncementsPaged).toHaveBeenCalledTimes(2))
+      resolveSearch({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      expect(await screen.findByRole('navigation', { name: 'Pagination Navigation' })).toBeInTheDocument()
+    })
+
+    it('hides both admin resources paginations until search results load', async () => {
+      vi.mocked(getAdminResources).mockResolvedValue({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      vi.mocked(getAllTriviaChallenges).mockResolvedValue({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      render(<MemoryRouter><AdminResources /></MemoryRouter>)
+      await waitFor(() => expect(screen.getAllByRole('navigation', { name: 'Pagination Navigation' })).toHaveLength(2))
+
+      let resolveResourceSearch: (page: typeof emptyPage) => void = () => {}
+      let resolveTriviaSearch: (page: typeof emptyPage) => void = () => {}
+      vi.mocked(getAdminResources).mockImplementationOnce(
+        () => new Promise((resolve) => { resolveResourceSearch = resolve })
+      )
+      vi.mocked(getAllTriviaChallenges).mockImplementationOnce(
+        () => new Promise((resolve) => { resolveTriviaSearch = resolve })
+      )
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search resources' }), {
+        target: { value: 'paper' },
+      })
+
+      expect(screen.queryAllByRole('navigation', { name: 'Pagination Navigation' })).toHaveLength(0)
+      await waitFor(() => {
+        expect(getAdminResources).toHaveBeenCalledTimes(2)
+        expect(getAllTriviaChallenges).toHaveBeenCalledTimes(2)
+      })
+      resolveResourceSearch({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      resolveTriviaSearch({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      await waitFor(() => expect(screen.getAllByRole('navigation', { name: 'Pagination Navigation' })).toHaveLength(2))
+    })
+
+    it('hides both public resources paginations until search results load', async () => {
+      vi.mocked(getResources).mockResolvedValue({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      vi.mocked(getPaginatedTriviaChallenges).mockResolvedValue({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      render(<MemoryRouter><EducationalResources /></MemoryRouter>)
+      await waitFor(() => expect(screen.getAllByRole('navigation', { name: 'Pagination Navigation' })).toHaveLength(2))
+
+      let resolveResourceSearch: (page: typeof emptyPage) => void = () => {}
+      let resolveTriviaSearch: (page: typeof emptyPage) => void = () => {}
+      vi.mocked(getResources).mockImplementationOnce(
+        () => new Promise((resolve) => { resolveResourceSearch = resolve })
+      )
+      vi.mocked(getPaginatedTriviaChallenges).mockImplementationOnce(
+        () => new Promise((resolve) => { resolveTriviaSearch = resolve })
+      )
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search resources' }), {
+        target: { value: 'paper' },
+      })
+
+      expect(screen.queryAllByRole('navigation', { name: 'Pagination Navigation' })).toHaveLength(0)
+      await waitFor(() => {
+        expect(getResources).toHaveBeenCalledTimes(2)
+        expect(getPaginatedTriviaChallenges).toHaveBeenCalledTimes(2)
+      })
+      resolveResourceSearch({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      resolveTriviaSearch({ ...emptyPage, totalItems: 15, totalPages: 3 })
+      await waitFor(() => expect(screen.getAllByRole('navigation', { name: 'Pagination Navigation' })).toHaveLength(2))
     })
   })
 
@@ -316,6 +413,60 @@ describe('collection search behavior', () => {
       expect.any(AbortSignal),
       'schedule'
     )
+  })
+
+  it.each([
+    { label: 'public items', Page: ItemSearch },
+    { label: 'admin items', Page: AdminItems },
+  ])('immediately aborts the previous request when $label search changes', async ({ Page }) => {
+    render(<MemoryRouter><Page /></MemoryRouter>)
+    await waitFor(() => expect(fetchItems).toHaveBeenCalledTimes(1))
+
+    const previousSignal = vi.mocked(fetchItems).mock.calls[0][2]
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search items' }), {
+      target: { value: 'steel can' },
+    })
+
+    expect(previousSignal?.aborted).toBe(true)
+    await waitFor(
+      () => expect(fetchItems).toHaveBeenCalledTimes(2),
+      { timeout: 2000 }
+    )
+    expect(fetchItems).toHaveBeenLastCalledWith(
+      'steel can',
+      undefined,
+      expect.any(AbortSignal),
+      1,
+      Page === ItemSearch ? 10 : 5
+    )
+  })
+
+  it('handles an aborted admin resource request without an unhandled rejection', async () => {
+    vi.mocked(getAdminResources).mockImplementationOnce(
+      (_page, _pageSize, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener(
+            'abort',
+            () => reject(new DOMException('Request aborted', 'AbortError')),
+            { once: true }
+          )
+        })
+    )
+    vi.mocked(getAdminResources).mockResolvedValueOnce(emptyPage)
+    render(<MemoryRouter><AdminResources /></MemoryRouter>)
+    await waitFor(() => expect(getAdminResources).toHaveBeenCalledTimes(1))
+
+    const previousSignal = vi.mocked(getAdminResources).mock.calls[0][2]
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search resources' }), {
+      target: { value: 'paper' },
+    })
+
+    expect(previousSignal?.aborted).toBe(true)
+    await waitFor(
+      () => expect(getAdminResources).toHaveBeenCalledTimes(2),
+      { timeout: 2000 }
+    )
+    expect(screen.queryByText(errorText('Resources'))).not.toBeInTheDocument()
   })
 })
 
@@ -725,6 +876,22 @@ describe.each([
     },
   },
   {
+    label: 'admin items',
+    Page: AdminItems,
+    fetch: vi.mocked(fetchItems),
+    staleItem: 'Old item',
+    loadingText: 'Loading items...',
+    indicator: '.admin-items-loading',
+    filter: () => fireEvent.click(screen.getByRole('button', { name: 'Recyclable' })),
+    page: {
+      ...emptyPage,
+      pageSize: 5,
+      totalPages: 3,
+      totalItems: 15,
+      items: [{ id: 1, name: 'Old item', recyclable: false, largeItem: false, information: 'Old instructions' }],
+    },
+  },
+  {
     label: 'public announcements',
     Page: Announcements,
     fetch: vi.mocked(getAnnouncementsPaged),
@@ -747,6 +914,8 @@ describe.each([
     filter: () => fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'EMERGENCY' } }),
     page: {
       ...emptyPage,
+      totalPages: 3,
+      totalItems: 15,
       items: [{ id: 1, title: 'Old announcement', message: 'Old message', type: 'GENERAL', startDate: '2026-01-01T00:00:00Z', endDate: null, active: true }],
     },
   },
@@ -771,7 +940,7 @@ describe.each([
       expect(screen.getByText('15 items')).toBeInTheDocument()
     }
     if (Page === AdminAnnouncements) {
-      expect(screen.getByText('0 announcements')).toBeInTheDocument()
+      expect(screen.getByText('15 announcements')).toBeInTheDocument()
     }
 
     resolveFilteredPage(emptyPage as never)

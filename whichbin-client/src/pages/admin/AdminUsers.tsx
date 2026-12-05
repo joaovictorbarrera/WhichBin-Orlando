@@ -440,7 +440,7 @@ function AdminUsers() {
             )}
           </div>
         )}
-        {totalItems !== undefined && !loadError && (
+        {hasLoaded && totalItems !== undefined && !loadError && (
           <Pagination
             currentPage={currentPage}
             totalItems={totalItems}

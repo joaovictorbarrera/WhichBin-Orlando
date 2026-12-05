@@ -16,6 +16,7 @@ import { Link } from 'react-router-dom'
 import PageLayout from '../../components/PageLayout'
 import DeleteConfirmModal from '../../components/DeleteConfirmModal'
 import Pagination from '../../components/Pagination/Pagination'
+import { isAbortError } from '../../helpers/ErrorHelper'
 import useDebouncedValue from '../../helpers/useDebouncedValue'
 import {
         createResource,
@@ -293,27 +294,38 @@ export default function AdminResources() {
                         setLoading(true)
                         setError(false)
 
-                        const result = await getAdminResources(
-                                currentPage,
-                                pageSize,
-                                controller.signal,
-                                debouncedSearchText.trim()
-                        )
+                        try {
+                                const result = await getAdminResources(
+                                        currentPage,
+                                        pageSize,
+                                        controller.signal,
+                                        debouncedSearchText.trim()
+                                )
 
-                        if (controller.signal.aborted) {
-                                return
-                        }
+                                if (controller.signal.aborted) {
+                                        return
+                                }
 
-                        if (result === null) {
+                                if (result === null) {
+                                        setError(true)
+                                        setResources([])
+                                } else {
+                                        setResources(result.items ?? [])
+                                        setTotalItems(result.totalItems)
+                                        setResourcesHasLoaded(true)
+                                }
+                        } catch (requestError) {
+                                if (controller.signal.aborted || isAbortError(requestError)) {
+                                        return
+                                }
+
                                 setError(true)
                                 setResources([])
-                        } else {
-                                setResources(result.items ?? [])
-                                setTotalItems(result.totalItems)
-                                setResourcesHasLoaded(true)
+                        } finally {
+                                if (!controller.signal.aborted) {
+                                        setLoading(false)
+                                }
                         }
-
-                        setLoading(false)
                 }
 
                 loadResources()
@@ -1147,7 +1159,7 @@ export default function AdminResources() {
                                                 </div>
                                         )}
 
-                                        {totalItems !== null && (
+                                        {resourcesHasLoaded && totalItems !== null && (
                                                 <Pagination
                                                         currentPage={currentPage}
                                                         totalItems={totalItems}
@@ -1538,7 +1550,7 @@ export default function AdminResources() {
                                                 </div>
                                         )}
 
-                                        {triviaTotalItems !== null && (
+                                        {triviaHasLoaded && triviaTotalItems !== null && (
                                                         <Pagination
                                                                 currentPage={triviaCurrentPage}
                                                                 totalItems={triviaTotalItems}

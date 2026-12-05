@@ -82,6 +82,8 @@ function AdminItems() {
   }
 
   useEffect(() => {
+    if (searchText !== debouncedSearchText) return
+
     const controller = new AbortController()
     let isMounted = true
 
@@ -137,7 +139,7 @@ function AdminItems() {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [debouncedSearchText, filter, refreshKey, page, pageSize])
+  }, [searchText, debouncedSearchText, filter, refreshKey, page, pageSize])
 
   function resetForm() {
     setName('')

@@ -61,6 +61,8 @@ function ItemSearch() {
   }
 
   useEffect(() => {
+    if (searchText !== debouncedSearchText) return
+
     const controller = new AbortController()
     let isMounted = true
 
@@ -116,7 +118,7 @@ function ItemSearch() {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [debouncedSearchText, filter, refreshKey, page, pageSize])
+  }, [searchText, debouncedSearchText, filter, refreshKey, page, pageSize])
 
   return (
     <PageLayout className="item-search-page" width="wide">

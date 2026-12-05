@@ -41,6 +41,8 @@ function EducationalResources() {
   const [triviaRefresh, setTriviaRefresh] = useState(0)
   const [lastResourceTotal, setLastResourceTotal] = useState<number | null>(null)
   const [lastTriviaTotal, setLastTriviaTotal] = useState<number | null>(null)
+  const [loadedResourceSearchText, setLoadedResourceSearchText] = useState('')
+  const [loadedTriviaSearchText, setLoadedTriviaSearchText] = useState('')
 
   const [filter, setFilter] = useState<ResourceFilter>('all')
 
@@ -69,6 +71,7 @@ function EducationalResources() {
 
         if (result) {
           setLastResourceTotal(result.totalItems)
+          setLoadedResourceSearchText(debouncedSearchText.trim())
           setResourcesResult({
             key,
             status: 'success',
@@ -112,6 +115,7 @@ function EducationalResources() {
 
         if (result) {
           setLastTriviaTotal(result.totalItems)
+          setLoadedTriviaSearchText(debouncedSearchText.trim())
           setTriviaResult({
             key,
             status: 'success',
@@ -324,7 +328,7 @@ function EducationalResources() {
               </>
             )}
           </div>
-          {totalItems !== null && (
+          {totalItems !== null && loadedResourceSearchText === searchText.trim() && (
             <Pagination
               currentPage={currentPage}
               totalItems={totalItems}
@@ -385,7 +389,7 @@ function EducationalResources() {
               </>
             )}
           </div>
-          {triviaTotalItems !== null && (
+          {triviaTotalItems !== null && loadedTriviaSearchText === searchText.trim() && (
             <Pagination
               currentPage={triviaCurrentPage}
               totalItems={triviaTotalItems}

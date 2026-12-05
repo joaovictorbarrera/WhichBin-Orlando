@@ -43,6 +43,7 @@ function AdminAnnouncements() {
   const announcementLoadRequest = useRef(0)
   const [searchText, setSearchText] = useState('')
   const debouncedSearchText = useDebouncedValue(searchText, 250)
+  const [loadedSearchText, setLoadedSearchText] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [totalItems, setTotalItems] = useState<number>()
@@ -89,6 +90,7 @@ function AdminAnnouncements() {
 
     setAnnouncements(result.items)
     setTotalItems(result.totalItems)
+    setLoadedSearchText(debouncedSearchText.trim())
     setHasLoaded(true)
   } catch {
     if (requestId !== announcementLoadRequest.current) {
@@ -655,7 +657,7 @@ async function handleConfirmDelete() {
               </>
             )}
           </div>
-          {totalItems !== undefined && (
+          {totalItems !== undefined && loadedSearchText === searchText.trim() && (
             <Pagination
               currentPage={currentPage}
               totalItems={totalItems}
