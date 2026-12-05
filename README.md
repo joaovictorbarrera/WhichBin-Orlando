@@ -1,191 +1,242 @@
 # WhichBin Orlando
 
-WhichBin Orlando is a recycling information application that helps Orlando residents determine how to properly dispose of common household items.
+WhichBin Orlando helps Orlando residents find recycling and disposal guidance for household items. The React frontend is hosted on Vercel; the Spring Boot API and MySQL database run in Docker on the Jenkins deployment host.
 
 ## Features
 
-- Search for items and view disposal guidance.
-- Browse educational resources, trivia challenges, and announcements.
-- Manage items, resources, announcements, and users through the admin area.
+- **Items:** Search household items for recycling and disposal guidance.
+- **Announcements:** Browse community updates and announcements.
+- **Resources:** Read articles and guides, and explore recycling trivia.
 
-## Tech stack
+## Technologies
 
-### Frontend
+- **Frontend:** React, TypeScript, Vite
+- **Backend:** Java 21, Spring Boot, Maven
+- **Database:** MySQL 8.4
+- **Deployment:** Vercel, Jenkins, Docker Compose
 
-- React
-- TypeScript
-- Vite
-- Node.js
+## Local development
 
-### Backend
+### Requirements
 
 - Java 21
-- Spring Boot
-- Maven
+- Node.js 20 or later
+- MySQL 8.4 (local installation or Docker)
 
-### Database
+### Start MySQL
 
-- MySQL
+Create local databases for the application and tests:
 
-### Development tools
+```sql
+CREATE DATABASE whichbin_db;
+CREATE DATABASE whichbin_test;
+```
 
-- Visual Studio Code
-- IntelliJ IDEA
-- MySQL Workbench
-- Git and GitHub
+Use a local MySQL account with access to both databases. Do not use production database credentials for development or tests.
 
-## Running the project locally
+### Run the API
 
-### Prerequisites
+Open the repository root (the folder containing the root `pom.xml`) in IntelliJ IDEA and allow it to import the Maven projects. Set the project SDK to Java 21.
 
-Install the following before running the application:
+Create a Spring Boot run configuration through **Run → Edit Configurations → + → Spring Boot**:
 
-- [Node.js](https://nodejs.org/)
-- Visual Studio Code
-- Java 21 SDK
-- IntelliJ IDEA
-- MySQL Server
-- MySQL Workbench
+1. Set **Name** to `WhichBin API (local)`.
+2. Set **Main class** to `com.whichbin.whichbin_api.WhichBinApiApplication` and select the `whichbin-api` module for the classpath.
+3. Set **Active profiles** to `local`. This profile disables HTTPS and uses port `5000`.
+4. Under **Modify options**, enable **Environment variables** and add your local database connection:
 
-### Set up the database
+   | Name | Value |
+   | --- | --- |
+   | `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3306/whichbin_db?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC` |
+   | `SPRING_DATASOURCE_USERNAME` | Your local MySQL username |
+   | `SPRING_DATASOURCE_PASSWORD` | Your local MySQL password |
 
-1. Open MySQL Workbench and connect to your local MySQL server.
-2. Create a database named `whichbin_db`.
+5. Click **Apply**, then **Run**.
 
-### Run the backend
+The API is available at <http://localhost:5000/api/> and its documentation at <http://localhost:5000/api/swagger-ui/index.html>.
 
-1. Open the `whichbin-api` folder in IntelliJ IDEA.
-2. In `src/main/resources/`, create a file named `application-dev.properties`.
-3. Add your local MySQL credentials:
+### Default development administrator
 
-   ```properties
-   spring.datasource.username=root
-   spring.datasource.password=YOUR_PASSWORD
-   ```
+The API includes a DEV-only data initializer that automatically
+creates the default administrator account when it does not already
+exist.
 
-   Replace `YOUR_PASSWORD` with your local MySQL password.
+To enable administrator initialization during local development:
 
-4. Select `WhichbinApiApplication` in IntelliJ IDEA.
-5. Open **Run → Edit Configurations** and set **Active Profiles** to `dev`.
-6. Save the configuration and start the application using the **Run** button.
+1. Open the Spring Boot run configuration in IntelliJ IDEA.
+2. Set the active profile to `dev`.
+3. Add the following environment variables using the administrator
+   credentials provided in the team's Text → creds channel.
 
-The backend will run at <http://localhost:5000/>.
-Dummy data is populated only when the `dev` profile is active. Tests use empty application-data tables and create any records they need.
+   | Name | Value |
+   | --- | --- |
+   | `APP_DEV_ADMIN_EMAIL` | Default administrator email |
+   | `APP_DEV_ADMIN_PASSWORD` | Default administrator password |
+
+4. Start the API and check the console for one of the following messages:
+
+   - `DEV administrator account created successfully.`
+   - `DEV administrator account already exists.`
+
+The initializer preserves existing accounts and securely hashes
+passwords before saving new accounts.
+
+If credentials are missing, administrator initialization is skipped.
+To disable initialization explicitly, set `APP_DEV_ADMIN_ENABLED`
+to `false`.
+
+The initializer requires the `dev` profile and is excluded when
+the `prod`, `production`, or `test` profile is active.
+
+Never activate the DEV profile against a production or staging
+database. Do not commit administrator credentials to the repository.
 
 ### Run the frontend
 
-1. Open the `whichbin-client` folder in Visual Studio Code.
-2. Open a terminal and install the project dependencies:
+Open the `whichbin-client` folder in Visual Studio Code. In **Terminal → New Terminal**, run:
 
-   ```bash
-   npm install
-   ```
+```powershell
+npm ci
+npm run dev
+```
 
-3. Start the development server:
+The frontend is available at <http://localhost:7000>. It uses `http://localhost:5000/api/` as its default API URL. For a different local API URL, set `VITE_API_URL` in `whichbin-client/.env.local`.
 
-   ```bash
-   npm run dev
-   ```
+Both frontend and backend development versions come from the root `pom.xml` `<revision>` property (`0.0.0` by default). You can change that value for local development.
 
-The frontend will run at <http://localhost:7000/>.
+### Run tests and checks
 
-To check the frontend for lint issues or create a production build, run these commands from `whichbin-client`:
+Run backend tests from IntelliJ using the gutter run icon beside a test or test class. For a full-suite run, create a **JUnit** run configuration that runs all tests in the `whichbin-api` module. Set the following environment variables in the configuration so tests use the separate `whichbin_test` database:
 
-```bash
+| Name | Value |
+| --- | --- |
+| `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3306/whichbin_test?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC` |
+| `SPRING_DATASOURCE_USERNAME` | Your local MySQL username |
+| `SPRING_DATASOURCE_PASSWORD` | Your local MySQL password |
+
+The test profile creates and drops its schema. Never point it at a database containing data you need. Keep local credentials in your IntelliJ run configuration; do not commit them.
+
+Run frontend tests, lint, or a production build from the VS Code terminal in `whichbin-client`:
+
+```powershell
+npm test
 npm run lint
 npm run build
 ```
 
-## API and configuration
+## Production deployment
 
-### Frontend
+### Deployment layout
 
-The frontend uses only this API configuration variable:
+The API is plain HTTP on container port `5000`; TLS terminates at the independent NGINX reverse proxy. NGINX routes by TLS SNI:
 
-| Variable | Local default | Description |
-| --- | --- | --- |
-| `VITE_API_URL` | `http://localhost:5000/api/` | Base URL of the backend API. Set it in `whichbin-client/.env.local` for local development and in the frontend hosting provider's environment settings for deployment, for example `https://<api-domain>/api/`. |
+| Hostname | Destination |
+| --- | --- |
+| `api.whichbin-orlando.org` | Production API |
+| `betaapi.whichbin-orlando.org` | Staging API |
 
-### Backend
+The deployment files are split into three Compose projects:
 
-These variables configure the Spring Boot API. Local defaults are shown; Docker Compose overrides some values for the container deployment.
+- `deployment/production/compose.yaml`: production API and its private MySQL container/volume.
+- `deployment/staging/compose.yaml`: staging API and a separate MySQL container/volume.
+- `deployment/nginx/compose.yaml`: standalone NGINX, independent of both API deployments.
 
-| Variable | Local default or Compose value | Description |
-| --- | --- | --- |
-| `CLIENT_URL` | Local: `http://localhost:7000`; Compose fallback: `https://www.whichbin-orlando.org` | Allowed frontend origin for CORS. Set to the frontend's exact origin, including scheme but without a path or trailing slash. |
-| `PORT` | `443` (`dev` profile: `5000`); Compose: `443` | HTTPS port used by the API. |
-| `DB_URL` | `jdbc:mysql://localhost:3306/whichbin_db`; Compose: `jdbc:mysql://mysql:3306/whichbin_db` | JDBC URL for the application database. Compose uses the MySQL service name `mysql`. |
-| `DB_USERNAME` | Local: `root`; Compose: required in root `.env` | MySQL application-user name. |
-| `DB_PASSWORD` | Local: `password`; Compose: required in root `.env` | MySQL application-user password. Use a strong, unique value in deployments. |
-| `TLS_KEYSTORE` | `file:/run/secrets/whichbin-orlando.org-fullchain.pfx` | Path to the PKCS#12 TLS keystore. Compose mounts the PFX at this path. |
-| `TLS_KEYSTORE_PASSWORD` | Empty locally; required in root `.env` for Compose | Password used to protect the PFX keystore. |
-| `AUTH_TOKEN_TTL` | `PT24H` | Authorization token lifetime, expressed as a Java duration. |
-| `AUTH_TOKEN_CLEANUP_CRON` | `0 0 3 * * *` | Schedule for cleaning up expired tokens (daily at 3:00 a.m. server time). |
+The API stacks use six pre-created Docker networks: each API and its database share their environment's `*-internal` network; NGINX and the corresponding API share their `*-proxy` network; each database also joins a dedicated `*-db-host` bridge network so Docker Desktop can publish its host port. Only the matching database joins that extra network, and its host port remains bound to loopback. Consequently, deploying one API Compose project does not restart the other API or NGINX. Production reuses the existing `whichbinorlando_mysql_data` volume; staging gets its own `whichbin-staging-mysql-data` volume.
 
-The MySQL container also requires `DB_ROOT_PASSWORD` in the root `.env`. This is used by the MySQL image to initialize the database root account; it is not a Spring Boot API variable. Changing it in `.env` does not change the root password in an already-initialized `mysql_data` volume. The root `.env` should define `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, and `TLS_KEYSTORE_PASSWORD`; `CLIENT_URL` can also be set there to override the Compose fallback. See `.env.example` for placeholder entries. Never commit real secrets.
+MySQL is also published to the Docker host's loopback interface for on-demand SQL access. Connect to production at `127.0.0.1:3307` and staging at `127.0.0.1:3308`, using the corresponding environment's MySQL credentials.
 
-The Docker image starts the API with a 512 MB maximum Java heap and a 64 MB initial heap by default. Set `JAVA_OPTS` in the deployment environment to override these JVM options. The heap limit is not a hard limit on total process memory: leave room for the JVM, threads, and native memory in the hosting service's memory limit. Tomcat concurrency and the MySQL connection pool are also kept small by default and can be adjusted with the variables above if traffic requires it.
+### One-time Docker host setup
 
-The API documentation is available at `/api/swagger-ui/index.html` while the backend is running. The API includes endpoints for items, resources and trivia, announcements, and authentication and user management. The root API endpoint at `/api/` returns the running API version.
+#### Host requirements
 
-## Project structure
+Install Jenkins on the Windows deployment host and install the **Pipeline**, **Git**, **Credentials Binding**, and **PowerShell** plugins. Install Docker Desktop and configure it for **Linux containers**; make sure Docker Compose v2 is available. Also install Git, Java 21, and Node.js on the host so the Jenkins agent can check out the repository, run the version script, and build/test the API.
 
-```text
-WhichBin-Orlando/
-├── whichbin-client/    # React frontend
-└── whichbin-api/       # Spring Boot backend
+Run the Jenkins agent as the same Windows account that runs Docker Desktop, and keep Docker Desktop running during builds.
+
+Git must support Windows long paths. The Jenkins SCM checkout happens before the Jenkinsfile runs, so this cannot be fixed in a pipeline step. In an elevated PowerShell terminal on the host, enable long paths in the Git installation Jenkins uses:
+
+```powershell
+git config --system core.longpaths true
+git config --system --get core.longpaths
 ```
 
-## Development workflow
+The second command should print `true`. If multiple Git installations are present, configure the one used by the Jenkins service (the path shown by `where.exe git`) and restart the Jenkins service before retrying the checkout.
 
-Use Git and GitHub for version control. Work on assigned features in branches, then merge completed work into the appropriate development branch after review and testing.
+#### Docker and network setup
 
-## Running backend unit tests locally
+From the repository root in an elevated PowerShell terminal, create the external networks once:
 
-Pull requests automatically run the backend Maven tests in GitHub Actions against a temporary MySQL database.
+```powershell
+docker network create --internal whichbin-production-internal
+docker network create whichbin-production-proxy
+docker network create whichbin-production-db-host
+docker network create --internal whichbin-staging-internal
+docker network create whichbin-staging-proxy
+docker network create whichbin-staging-db-host
+New-Item -ItemType Directory -Force -Path 'C:\WhichBin\nginx\certs'
+```
 
-1. In MySQL Workbench, create a separate database for tests:
+Allow inbound TCP ports `80` and `443` in the Windows firewall. Point both API DNS A records (`api.whichbin-orlando.org` and `betaapi.whichbin-orlando.org`) at the host's public IP. The website records are configured separately to point to Vercel.
 
-   ```sql
-   CREATE DATABASE whichbin_test;
-   ```
+The Jenkins pipeline copies `deployment\nginx\compose.yaml` and `nginx.conf` from its checkout into the persistent `C:\WhichBin\nginx` directory, so the host does not need a permanent clone of the repository. It converts the `whichbin-tls-pfx` credential into `fullchain.pem` and `privkey.pem` in `C:\WhichBin\nginx\certs`. NGINX mounts these persistent paths read-only. Restrict the certificate directory ACLs to the Jenkins/Docker host accounts; the private key is unencrypted PEM. Jenkins compares the config and PFX hashes and validates/reloads NGINX only when either changes. Update the PFX credential before expiry.
 
-2. In `whichbin-api/src/main/resources/`, create a file named `application-test-local.properties` with your local MySQL credentials:
+Run either API pipeline once to stage the persistent NGINX files and create the certificate files. Then, in PowerShell on the Docker host, start the standalone proxy using the copy staged by Jenkins:
 
-   ```properties
-   spring.datasource.username=root
-   spring.datasource.password=YOUR_PASSWORD
-   ```
+```powershell
+docker compose --project-name whichbin-nginx --file C:\WhichBin\nginx\compose.yaml up -d
+```
 
-   Replace `YOUR_PASSWORD` with your local MySQL password.
+### Jenkins jobs and credentials
 
-3. From the `whichbin-api` directory, run the tests:
+The Jenkins pipeline is the root `Jenkinsfile`; it requires an agent labeled `whichbin-deploy` and has a 10-minute timeout. Create two **Pipeline script from SCM** jobs for this repository, both using `Jenkinsfile` and the Jenkinsfile's polling schedule:
 
-   ```powershell
-   .\mvnw.cmd test
-   ```
+| Job | Branch Specifier | Deployment |
+| --- | --- | --- |
+| Production API | `origin/main` | `whichbin-production` Compose project |
+| Staging API | `origin/staging` | `whichbin-staging` Compose project |
 
-The tests use the `whichbin_test` database. Its tables are created and dropped automatically, so do not configure the test profile to use a database containing data you need to keep.
-Each unit test is Transactional and rolls back any data created/modified after the test case is done running.
+Jenkins rejects deployment from other branches. Tags do not trigger deployment or select an environment: the staging and production jobs deploy only their configured branches. Each job tests using a temporary MySQL container, builds an environment-qualified image tag (`production-<version>` or `staging-<version>`), and updates its corresponding GitHub deployment environment.
 
-### Deploy the API and MySQL
+Create these Jenkins credentials in a scope available to both jobs:
 
-The root `compose.yaml` builds and runs the API with MySQL 8.4. The API listens on HTTPS port `443` and connects to the private MySQL service; database data persists in a Docker volume. The API publishes port `443`. MySQL is available to host tools at `127.0.0.1:3307` and is not exposed to the network. The frontend remains hosted separately.
+| Credential ID | Jenkins type | Value |
+| --- | --- | --- |
+| `whichbin-tls-pfx` | Secret file | Full-chain wildcard `.pfx` certificate |
+| `whichbin-tls-keystore-password` | Secret text | Password for the PFX |
+| `whichbin-db-username` | Secret text | Production MySQL application username |
+| `whichbin-db-password` | Secret text | Production MySQL application password |
+| `whichbin-db-root-password` | Secret text | Production MySQL root password |
+| `whichbin-client-url` | Secret text | Production frontend origin, e.g. `https://www.whichbin-orlando.org` |
+| `github-deployments-token` | Secret text | GitHub token with **Deployments: read and write** permission |
 
-On the server, from the repository root:
+Add these separate staging credentials as well:
 
-1. Keep the full-chain PFX at `secrets/whichbin-orlando.org-fullchain.pfx`. It is mounted read-only into the API container and excluded from Git and the Docker build context.
-2. Create `.env` from `.env.example` only if it does not already exist. Set `TLS_KEYSTORE_PASSWORD` to the PFX password. Keep `.env` private; it is excluded from Git. The database passwords are stored there as well.
-3. Start or update the services:
+| Credential ID | Jenkins type | Value |
+| --- | --- | --- |
+| `whichbin-staging-db-username` | Secret text | Staging MySQL application username |
+| `whichbin-staging-db-password` | Secret text | Staging MySQL application password |
+| `whichbin-staging-db-root-password` | Secret text | Staging MySQL root password |
+| `whichbin-staging-client-url` | Secret text | Staging frontend origin, `https://beta.whichbin-orlando.org` |
 
-   ```bash
-   docker compose up -d --build
-   ```
+Set the `DISCORD_DEPLOYMENT_WEBHOOK` Actions secret for the `discord-deployments.yml` workflow in GitHub's Secrets and variables. The GitHub token registers and updates `Production (Backend)` and `Staging (Backend)` deployment statuses.
 
-4. Check the API logs if needed:
+### Configure Vercel and API URLs
 
-   ```bash
-   docker compose logs -f whichbin-api
-   ```
+The production and staging frontend projects are deployed independently on Vercel. Set each project's **Root Directory** to `whichbin-client`, enable **Include files outside the root directory**, and use `npm run build` as the build command. Configure:
 
-Allow inbound TCP port `443` in the server firewall and point the API domain's DNS to the server. In the frontend hosting provider, set `VITE_API_URL` to `https://<api-domain>/api/`. Set `CLIENT_URL` to the frontend's exact origin so the API accepts its cross-origin requests. Do not remove the `mysql_data` volume unless you intend to delete the database.
+| Vercel project | `VITE_API_URL` |
+| --- | --- |
+| Production | `https://api.whichbin-orlando.org/api/` |
+| Staging | `https://betaapi.whichbin-orlando.org/api/` |
+
+Production builds on Vercel use the shared version script; when Vercel's checkout is shallow or lacks tags, it uses Vercel's repository and branch metadata to fetch the reachable release tag and full commit history. The local Vite dev server uses the POM version instead.
+
+### Release versions
+
+Use `vMAJOR.MINOR.PATCH` tags for every release, including versions being prepared for staging (for example, `v1.3.0`). Create a `release/MAJOR.MINOR.PATCH` branch and its `vMAJOR.MINOR.PATCH` tag, and mark the corresponding GitHub Release as a pre-release while it is under test. When closed, merge the release branch into `staging`. The version script uses the nearest reachable `vMAJOR.MINOR.PATCH` tag and appends the full commit count to produce the application/image version.
+
+If a staging pipeline fails to build or deploy, fix the pipeline issue on the same release branch and merge the fix into `staging`; do not create a patch release just for a broken pipeline.
+
+If the build succeeds but reveals a logic issue or bug, create a patch release (for example, `v1.3.1`) and follow the release flow for that version.
+
+Once the selected release is merged into `main` and deployed to production, update its GitHub Release from pre-release to the latest production release, and add the full changelog since the last production release.

@@ -1,6 +1,7 @@
 
 package com.whichbin.whichbin_api.service;
 
+import com.whichbin.whichbin_api.dto.TriviaChallengeListItemResponse;
 import com.whichbin.whichbin_api.model.TriviaChallenge;
 import com.whichbin.whichbin_api.repository.TriviaChallengeRepository;
 import org.springframework.data.domain.Page;
@@ -20,6 +21,19 @@ public class TriviaChallengeService {
     public TriviaChallengeService(
             TriviaChallengeRepository triviaChallengeRepository) {
         this.triviaChallengeRepository = triviaChallengeRepository;
+    }
+
+    // Returns active challenges with only the fields needed for the public list.
+    public Page<TriviaChallengeListItemResponse> getActiveChallengeList(
+            String searchText,
+            Pageable pageable) {
+
+        return triviaChallengeRepository.searchPublic(searchText.strip().toLowerCase(Locale.ROOT), pageable)
+                .map(challenge -> new TriviaChallengeListItemResponse(
+                        challenge.getId(),
+                        challenge.getTitle(),
+                        challenge.getDescription()
+                ));
     }
 
     // Returns active challenges only.
