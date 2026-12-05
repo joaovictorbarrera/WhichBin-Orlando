@@ -16,6 +16,20 @@ import { fetchItemById, type Item } from '../../services/itemService'
 import { isAbortError, isNotFoundError } from '../../helpers/ErrorHelper'
 import './ItemDetail.css'
 
+const disposalMethodLabels: Record<string, string> = {
+  GARBAGE: 'Garbage',
+  RECYCLING: 'Recycling',
+  HAZARDOUS_WASTE: 'Hazardous Waste',
+  LARGE_ITEM: 'Large Item Pickup',
+  YARD_WASTE: 'Yard Waste',
+  COMPOST: 'Compost',
+  REUSE: 'Reuse',
+  DROP_OFF: 'Drop-off',
+  MULTIPLE_METHODS: 'Multiple Disposal Options',
+  SPECIAL_HANDLING: 'Special Handling',
+  CHECK_CITY_GUIDANCE: 'Check City Guidance',
+}
+
 type ItemDetailState = DetailStatusType | 'success'
 
 type ItemDetailViewState = {
@@ -39,6 +53,8 @@ function ItemDetail() {
         ? 'loading'
         : 'failed'
   const item = detailState.itemId === itemId ? detailState.item : null
+  const disposalLabel = disposalMethodLabels[item?.disposalMethod ?? '']
+    ?? (item?.recyclable ? 'Recycling' : 'Disposal Guidance')
 
   useEffect(() => {
     if (!itemId) {
@@ -131,9 +147,7 @@ function ItemDetail() {
         <div className="item-detail-classification-banner">
           <FiInfo aria-hidden="true" />
           <div>
-            <strong>{item.disposalMethod
-              ? item.disposalMethod.toLowerCase().replaceAll('_', ' ')
-              : item.recyclable ? 'Recycling' : 'Disposal guidance'}</strong>
+            <strong>{disposalLabel}</strong>
             <p>Follow the preparation requirements and collection options below.</p>
           </div>
         </div>
@@ -142,10 +156,10 @@ function ItemDetail() {
           <section className="item-detail-large-item-banner" aria-labelledby="large-item-heading">
             <FiBox aria-hidden="true" />
             <div>
-              <h2 id="large-item-heading">Large Item Pick Up</h2>
+              <h2 id="large-item-heading">Large Item Pickup</h2>
               <p>
-                The City of Orlando picks up some large items for free on your yard waste
-                collection day, without scheduling.{' '}
+                The City of Orlando picks up some large items for free on your scheduled yard waste
+                collection day. You don&apos;t need to schedule a separate pickup.{' '}
                 <a
                   href="https://www.orlando.gov/Trash-Recycling/Get-Large-Items-Picked-Up"
                   target="_blank"
@@ -178,9 +192,8 @@ function ItemDetail() {
           <div>
             <h2 id="reuse-heading">Consider Reuse</h2>
             <p>
-              Many items don&apos;t need to be thrown away - they can be reused! Donate items to
-              reuse centers, and always call ahead to ensure the item can be donated. You
-              can also upcycle the item into something new.
+              Many items can be reused. Call your local reuse center to confirm that it accepts
+              the item before donating it. You can also repurpose the item yourself.
             </p>
           </div>
         </aside>

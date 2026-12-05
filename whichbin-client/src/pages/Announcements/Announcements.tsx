@@ -1,3 +1,4 @@
+import CollectionSearch from '../../components/CollectionSearch'
 import CollectionState from '../../components/CollectionState'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -30,12 +31,13 @@ function Announcements() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [filterType, setFilterType] = useState<AnnouncementType | ''>('')
 
+  const [searchText, setSearchText] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [totalItems, setTotalItems] = useState<number>()
   const [error, setError] = useState<string>()
   const [refreshKey, setRefreshKey] = useState(0)
-  const queryKey = `${currentPage}:${pageSize}:${filterType}:${refreshKey}`
+  const queryKey = `${currentPage}:${pageSize}:${filterType}:${refreshKey}:${searchText}`
   const [loadedQueryKey, setLoadedQueryKey] = useState<string | null>(null)
   const loading = loadedQueryKey !== queryKey
   const updating = loading && loadedQueryKey !== null
@@ -50,7 +52,8 @@ function Announcements() {
       currentPage,
       pageSize,
       filterType || undefined,
-      abortController.signal
+      abortController.signal,
+      searchText
     )
       .then((response) => {
         if (!isLatestRequest) {
@@ -83,7 +86,7 @@ function Announcements() {
       isLatestRequest = false
       abortController.abort()
     }
-  }, [currentPage, pageSize, filterType, queryKey])
+  }, [currentPage, pageSize, filterType, queryKey, searchText])
 
   useLayoutEffect(() => {
     if (loading || pendingPaginationTop.current === null) {
@@ -143,6 +146,14 @@ function handleFilterChange(nextFilter: AnnouncementType | '') {
         </div>
       </div>
 
+      <CollectionSearch
+        label="Search announcements"
+        onSearch={(query) => {
+          setSearchText(query)
+          setCurrentPage(1)
+        }}
+      />
+
       <div className="announcements-filter">
         <label htmlFor="announcements-type-filter">Filter by type</label>
         <select
@@ -166,7 +177,7 @@ function handleFilterChange(nextFilter: AnnouncementType | '') {
 
       {!loading && !error && announcements.length === 0 && (
         <CollectionState state="empty" name="announcements" description={null}><p>
-          {filterType
+          {searchText ? 'No announcements match your search.' : filterType
             ? 'No announcements of this type are available right now.'
             : 'No announcements are available right now.'}
         </p></CollectionState>

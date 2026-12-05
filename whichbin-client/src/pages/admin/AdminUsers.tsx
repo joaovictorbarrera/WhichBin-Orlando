@@ -1,3 +1,4 @@
+import CollectionSearch from '../../components/CollectionSearch'
 import CollectionState from '../../components/CollectionState'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
@@ -52,6 +53,7 @@ function AdminUsers() {
   const { user: currentUser, logout } = useAuth()
   const navigate = useNavigate()
   const [users, setUsers] = useState<ManagedUser[]>([])
+  const [searchText, setSearchText] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [totalItems, setTotalItems] = useState<number>()
@@ -80,7 +82,7 @@ function AdminUsers() {
       setIsLoading(true)
       setLoadError('')
       try {
-        const result = await fetchUsers(currentPage, pageSize, controller.signal)
+        const result = await fetchUsers(currentPage, pageSize, controller.signal, searchText)
         if (isMounted) {
           setUsers(result.items)
           setTotalItems(result.totalItems)
@@ -101,7 +103,7 @@ function AdminUsers() {
       isMounted = false
       controller.abort()
     }
-  }, [currentPage, pageSize, reloadCount])
+  }, [currentPage, pageSize, reloadCount, searchText])
 
   function handlePageSizeChange(nextPageSize: number) {
     setPageSize(nextPageSize)
@@ -326,12 +328,21 @@ function AdminUsers() {
           )}
         </div>
 
+        <CollectionSearch
+          label="Search users by name or email"
+          onSearch={(query) => {
+            if (query === searchText) return
+            setSearchText(query)
+            setCurrentPage(1)
+          }}
+        />
+
         {isLoading && !hasLoaded ? (
           <CollectionState state="loading" name="users" />
         ) : !isLoading && loadError ? (
           <CollectionState state="error" name="users" onRetry={() => setReloadCount((count) => count + 1)} />
         ) : hasLoaded && !loadError && users.length === 0 ? (
-          <CollectionState state="empty" name="users" description="No users have been created yet." />
+          <CollectionState state="empty" name="users" description={searchText ? "No users match your search." : "No users have been created yet."} />
         ) : hasLoaded && !loadError && users.length > 0 ? (
           <div className="admin-users-list collection-list" aria-busy={isLoading}>
             {users.map((managedUser) => (

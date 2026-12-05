@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -19,11 +20,16 @@ public class ResourceService {
         this.resourceRepository = resourceRepository;
     }
 
+    public Page<Resource> searchResources(String searchText, Pageable pageable) {
+        return resourceRepository.search(searchText.strip().toLowerCase(Locale.ROOT), pageable);
+    }
+
     // Returns only the fields needed for the public resource list.
     public Page<ResourceListItemResponse> getPublicResourceList(
+            String searchText,
             Pageable pageable) {
 
-        return resourceRepository.findAllProjectedBy(pageable)
+        return resourceRepository.searchPublic(searchText.strip().toLowerCase(Locale.ROOT), pageable)
                 .map(resource -> new ResourceListItemResponse(
                         resource.getId(),
                         resource.getTitle(),

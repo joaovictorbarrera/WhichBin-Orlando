@@ -116,15 +116,29 @@ describe('admin users pagination', () => {
 
     fireEvent.click(within(pagination).getByRole('button', { name: 'Go to next page' }))
     await waitFor(() => {
-      expect(fetchUsers).toHaveBeenCalledWith(2, 5, expect.any(AbortSignal))
+      expect(fetchUsers).toHaveBeenCalledWith(2, 5, expect.any(AbortSignal), '')
     })
     expect(await screen.findByText('page2@example.com')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search users by name or email' }), {
+      target: { value: '  page1@example.com  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^Search$/ }))
+    await waitFor(() => {
+      expect(fetchUsers).toHaveBeenCalledWith(1, 5, expect.any(AbortSignal), 'page1@example.com')
+    })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search users by name or email' }), {
+      target: { value: '' },
+    })
+    await waitFor(() => {
+      expect(fetchUsers).toHaveBeenLastCalledWith(1, 5, expect.any(AbortSignal), '')
+    })
 
     fireEvent.change(within(pagination).getByRole('combobox', { name: 'Select page size' }), {
       target: { value: '10' },
     })
     await waitFor(() => {
-      expect(fetchUsers).toHaveBeenCalledWith(1, 10, expect.any(AbortSignal))
+      expect(fetchUsers).toHaveBeenCalledWith(1, 10, expect.any(AbortSignal), '')
     })
   })
 

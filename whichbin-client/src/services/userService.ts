@@ -43,12 +43,14 @@ async function requireSuccessfulResponse(response: Response, fallback: string) {
 export async function fetchUsers(
   page: number,
   pageSize: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  searchText?: string
 ): Promise<PaginatedResponse<ManagedUser>> {
   const params = new URLSearchParams({
     page: String(page),
     pageSize: String(pageSize),
   })
+  if (searchText) params.set('searchText', searchText)
   const response = await apiFetch(`users?${params}`, { signal })
   await requireSuccessfulResponse(response, 'Unable to load users.')
   return (await response.json()) as PaginatedResponse<ManagedUser>
