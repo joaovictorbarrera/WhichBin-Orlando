@@ -23,6 +23,7 @@ public class AnnouncementController {
     @GetMapping
     public ResponseEntity<PaginatedResponse<Announcement>> getCurrentAnnouncements(
             @RequestParam(name = "type", required = false) AnnouncementType type,
+            @RequestParam(name = "searchText", defaultValue = "") String searchText,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "pageSize", defaultValue = "5") int pageSize
     ) {
@@ -31,8 +32,8 @@ public class AnnouncementController {
         }
 
         return ResponseEntity.ok(
-                announcementService.getCurrentAnnouncementsPaged(
-                        type,
+                announcementService.searchAnnouncements(
+                        false, type, searchText,
                         page,
                         pageSize
                 )
@@ -44,6 +45,7 @@ public class AnnouncementController {
     @GetMapping("/all")
     public ResponseEntity<PaginatedResponse<Announcement>> getAllAnnouncements(
             @RequestParam(name = "type", required = false) AnnouncementType type,
+            @RequestParam(name = "searchText", defaultValue = "") String searchText,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "pageSize", defaultValue = "5") int pageSize
     ) {
@@ -52,8 +54,8 @@ public class AnnouncementController {
         }
 
         return ResponseEntity.ok(
-                announcementService.getAllAnnouncementsPaged(
-                        type,
+                announcementService.searchAnnouncements(
+                        true, type, searchText,
                         page,
                         pageSize
                 )

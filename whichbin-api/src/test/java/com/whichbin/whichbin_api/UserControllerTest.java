@@ -100,6 +100,21 @@ class UserControllerTest {
     }
 
     @Test
+    void shouldFilterUsersByEmailBeforePaginating() throws Exception {
+        String email = uniqueEmail();
+        createUser(email);
+        createUser(uniqueEmail());
+
+        mockMvc.perform(get("/users")
+                        .param("searchText", "  " + email.toUpperCase(java.util.Locale.ROOT) + "  ")
+                        .param("pageSize", "1")
+                        .with(bearerAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].email").value(email));
+    }
+
+    @Test
     void shouldReturnRequestedUserPage() throws Exception {
         createUser(uniqueEmail());
 

@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Locale;
 
 @Service
 public class UserService {
@@ -43,8 +44,9 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public PaginatedResponse<UserResponse> getUsers(int page, int pageSize) {
-        Page<UserResponse> users = userRepository.findAll(
+    public PaginatedResponse<UserResponse> getUsers(int page, int pageSize, String searchText) {
+        Page<UserResponse> users = userRepository.search(
+                        searchText.strip().toLowerCase(Locale.ROOT),
                         PageRequest.of(
                                 page - 1,
                                 pageSize,

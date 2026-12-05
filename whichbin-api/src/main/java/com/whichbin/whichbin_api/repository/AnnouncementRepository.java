@@ -31,16 +31,6 @@ public interface AnnouncementRepository extends JpaRepository<Announcement, Long
             WHERE a.active = true
               AND a.startDate <= :now
               AND (a.endDate IS NULL OR a.endDate >= :now)
-            ORDER BY a.startDate DESC, a.id DESC
-            """)
-    Page<Announcement> findCurrentAnnouncementsPaged(@Param("now") LocalDateTime now, Pageable pageable);
-
-    @Query("""
-            SELECT a
-            FROM Announcement a
-            WHERE a.active = true
-              AND a.startDate <= :now
-              AND (a.endDate IS NULL OR a.endDate >= :now)
               AND a.type = :type
             ORDER BY a.startDate DESC
             """)
@@ -51,25 +41,22 @@ public interface AnnouncementRepository extends JpaRepository<Announcement, Long
 
     List<Announcement> findByTypeOrderByStartDateDesc(AnnouncementType type);
 
-    Page<Announcement> findByTypeOrderByStartDateDescIdDesc(
-        AnnouncementType type,
-        Pageable pageable
-    );
-
     @Query("""
-            SELECT a
-            FROM Announcement a
-            WHERE a.active = true
-              AND a.startDate <= :now
-              AND (a.endDate IS NULL OR a.endDate >= :now)
-              AND a.type = :type
+            SELECT a FROM Announcement a
+            WHERE (:includeAll = true OR (a.active = true AND a.startDate <= :now
+              AND (a.endDate IS NULL OR a.endDate >= :now)))
+              AND (:type IS NULL OR a.type = :type)
+              AND (:searchText = '' OR LOCATE(:searchText, LOWER(a.title)) > 0
+                OR LOCATE(:searchText, LOWER(a.message)) > 0)
             ORDER BY a.startDate DESC, a.id DESC
             """)
-    Page<Announcement> findCurrentAnnouncementsByTypePaged(
+    Page<Announcement> search(
+            @Param("includeAll") boolean includeAll,
             @Param("now") LocalDateTime now,
             @Param("type") AnnouncementType type,
+            @Param("searchText") String searchText,
             Pageable pageable
     );
-    
+
     boolean existsByTitle(String title);
 }
