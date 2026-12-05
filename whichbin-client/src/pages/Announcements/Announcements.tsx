@@ -11,6 +11,7 @@ import {
 } from '../../services/announcementService'
 import PageLayout from '../../components/PageLayout'
 import Pagination from '../../components/Pagination/Pagination'
+import useDebouncedValue from '../../helpers/useDebouncedValue'
 import './Announcements.css'
 
 function formatType(type: string) {
@@ -32,12 +33,13 @@ function Announcements() {
   const [filterType, setFilterType] = useState<AnnouncementType | ''>('')
 
   const [searchText, setSearchText] = useState('')
+  const debouncedSearchText = useDebouncedValue(searchText, 250)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [totalItems, setTotalItems] = useState<number>()
   const [error, setError] = useState<string>()
   const [refreshKey, setRefreshKey] = useState(0)
-  const queryKey = `${currentPage}:${pageSize}:${filterType}:${refreshKey}:${searchText}`
+  const queryKey = `${currentPage}:${pageSize}:${filterType}:${refreshKey}:${debouncedSearchText}`
   const [loadedQueryKey, setLoadedQueryKey] = useState<string | null>(null)
   const loading = loadedQueryKey !== queryKey
   const updating = loading && loadedQueryKey !== null
@@ -45,6 +47,8 @@ function Announcements() {
   const pendingPaginationTop = useRef<number | null>(null)
 
   useEffect(() => {
+    if (searchText !== debouncedSearchText) return
+
     let isLatestRequest = true
     const abortController = new AbortController()
 
@@ -53,7 +57,7 @@ function Announcements() {
       pageSize,
       filterType || undefined,
       abortController.signal,
-      searchText
+      debouncedSearchText.trim()
     )
       .then((response) => {
         if (!isLatestRequest) {
@@ -86,7 +90,7 @@ function Announcements() {
       isLatestRequest = false
       abortController.abort()
     }
-  }, [currentPage, pageSize, filterType, queryKey, searchText])
+  }, [currentPage, pageSize, filterType, queryKey, searchText, debouncedSearchText])
 
   useLayoutEffect(() => {
     if (loading || pendingPaginationTop.current === null) {
@@ -148,9 +152,14 @@ function handleFilterChange(nextFilter: AnnouncementType | '') {
 
       <CollectionSearch
         label="Search announcements"
-        onSearch={(query) => {
-          setSearchText(query)
+        value={searchText}
+        onChange={(value) => {
+          setSearchText(value)
           setCurrentPage(1)
+          setAnnouncements([])
+          setTotalItems(undefined)
+          setError(undefined)
+          setLoadedQueryKey(null)
         }}
       />
 
@@ -177,7 +186,7 @@ function handleFilterChange(nextFilter: AnnouncementType | '') {
 
       {!loading && !error && announcements.length === 0 && (
         <CollectionState state="empty" name="announcements" description={null}><p>
-          {searchText ? 'No announcements match your search.' : filterType
+          {searchText.trim() ? 'No announcements match your search.' : filterType
             ? 'No announcements of this type are available right now.'
             : 'No announcements are available right now.'}
         </p></CollectionState>

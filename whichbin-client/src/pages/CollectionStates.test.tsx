@@ -123,10 +123,10 @@ describe('admin users pagination', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search users by name or email' }), {
       target: { value: '  page1@example.com  ' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /^Search$/ }))
     await waitFor(() => {
       expect(fetchUsers).toHaveBeenCalledWith(1, 5, expect.any(AbortSignal), 'page1@example.com')
     })
+    expect(screen.queryByRole('button', { name: /^Search$/ })).not.toBeInTheDocument()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search users by name or email' }), {
       target: { value: '' },
     })
@@ -177,6 +177,145 @@ describe('admin users pagination', () => {
       totalItems: 6,
       totalPages: 2,
     } as never)
+  })
+})
+
+describe('collection search behavior', () => {
+  it('shows initial loading rather than updating while admin users search', async () => {
+    render(<MemoryRouter><AdminUsers /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'No users found' })
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search users by name or email' }), {
+      target: { value: 'alex' },
+    })
+
+    expect(screen.getByRole('heading', { name: 'Loading users...' })).toBeInTheDocument()
+    expect(screen.queryByText('Updating users...')).not.toBeInTheDocument()
+  })
+
+  it('shows initial loading rather than updating while admin announcements search', async () => {
+    render(<MemoryRouter><AdminAnnouncements /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'No announcements found' })
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search announcements' }), {
+      target: { value: 'schedule' },
+    })
+
+    expect(screen.getByRole('heading', { name: 'Loading announcements...' })).toBeInTheDocument()
+    expect(screen.queryByText('Updating announcements...')).not.toBeInTheDocument()
+  })
+
+  it('shows initial loading for both admin resource collections while searching', async () => {
+    render(<MemoryRouter><AdminResources /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'No resources found' })
+    await screen.findByRole('heading', { name: 'No trivia challenges found' })
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search resources' }), {
+      target: { value: 'recycling' },
+    })
+
+    expect(screen.getByRole('heading', { name: 'Loading resources...' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Loading trivia challenges...' })).toBeInTheDocument()
+  })
+
+  it('shows initial loading and clears stale announcements while searching', async () => {
+    vi.mocked(getAnnouncementsPaged).mockResolvedValueOnce({
+      ...emptyPage,
+      items: [{
+        id: 1,
+        title: 'Old announcement',
+        message: 'Old message',
+        type: 'GENERAL',
+        startDate: '2026-01-01T00:00:00Z',
+        endDate: null,
+        active: true,
+      }],
+    })
+    render(<MemoryRouter><Announcements /></MemoryRouter>)
+    await screen.findByText('Old announcement')
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search announcements' }), {
+      target: { value: 'schedule' },
+    })
+
+    expect(screen.getByRole('heading', { name: 'Loading announcements...' })).toBeInTheDocument()
+    expect(screen.queryByText('Old announcement')).not.toBeInTheDocument()
+    expect(screen.queryByText('Updating announcements...')).not.toBeInTheDocument()
+  })
+
+  it('shows initial loading for both public resource collections while searching', async () => {
+    vi.mocked(getResources).mockResolvedValueOnce({
+      ...emptyPage,
+      items: [{ id: 1, title: 'Old article', description: 'Old', styleType: 'resource-style-green' }],
+    })
+    vi.mocked(getPaginatedTriviaChallenges).mockResolvedValueOnce({
+      ...emptyPage,
+      items: [{ id: 2, title: 'Old challenge', description: 'Old' }],
+    })
+    render(<MemoryRouter><EducationalResources /></MemoryRouter>)
+    await screen.findByText('Old article')
+    await screen.findByText('Old challenge')
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search resources' }), {
+      target: { value: 'recycling' },
+    })
+
+    expect(screen.getByRole('heading', { name: 'Loading resources...' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Loading trivia challenges...' })).toBeInTheDocument()
+    expect(screen.queryByText('Old article')).not.toBeInTheDocument()
+    expect(screen.queryByText('Old challenge')).not.toBeInTheDocument()
+    expect(screen.queryByText('Updating resources...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Updating trivia challenges...')).not.toBeInTheDocument()
+  })
+
+  it('searches articles and trivia together as the user types', async () => {
+    render(<MemoryRouter><EducationalResources /></MemoryRouter>)
+
+    const search = screen.getByRole('searchbox', { name: 'Search resources' })
+    expect(screen.queryByRole('button', { name: /^Search$/ })).not.toBeInTheDocument()
+    fireEvent.change(search, { target: { value: 'plastic bottle' } })
+
+    await waitFor(() => {
+      expect(getResources).toHaveBeenLastCalledWith(
+        1,
+        6,
+        expect.any(AbortSignal),
+        'plastic bottle'
+      )
+      expect(getPaginatedTriviaChallenges).toHaveBeenLastCalledWith(
+        1,
+        4,
+        expect.any(AbortSignal),
+        'plastic bottle'
+      )
+    })
+  })
+
+  it('aborts an in-flight announcement search when the debounced query changes', async () => {
+    vi.mocked(getAnnouncementsPaged).mockImplementationOnce(
+      () => new Promise(() => {}) as never
+    )
+    vi.mocked(getAnnouncementsPaged).mockResolvedValueOnce(emptyPage)
+    render(<MemoryRouter><Announcements /></MemoryRouter>)
+
+    await waitFor(() => expect(vi.mocked(getAnnouncementsPaged)).toHaveBeenCalledTimes(1))
+    const previousSignal = vi.mocked(getAnnouncementsPaged).mock.calls[0][3]
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search announcements' }), {
+      target: { value: 'schedule' },
+    })
+
+    await waitFor(
+      () => expect(vi.mocked(getAnnouncementsPaged)).toHaveBeenCalledTimes(2),
+      { timeout: 2000 }
+    )
+    expect(previousSignal?.aborted).toBe(true)
+    expect(getAnnouncementsPaged).toHaveBeenLastCalledWith(
+      1,
+      5,
+      undefined,
+      expect.any(AbortSignal),
+      'schedule'
+    )
   })
 })
 
@@ -476,7 +615,7 @@ describe.each([
     vi.mocked(fetchItems).mockImplementationOnce(() => new Promise((resolve) => {
       resolveSearch = resolve
     }) as never)
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search items' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search items' }), {
       target: { value: 'searched item' },
     })
 
@@ -628,6 +767,12 @@ describe.each([
     expect(screen.queryByText(/Updating/)).not.toBeInTheDocument()
     expect(container.querySelector('.collection-state--loading')).toBeInTheDocument()
     expect(container.querySelector(indicator)).toHaveClass('is-hidden')
+    if (Page === AdminItems) {
+      expect(screen.getByText('15 items')).toBeInTheDocument()
+    }
+    if (Page === AdminAnnouncements) {
+      expect(screen.getByText('0 announcements')).toBeInTheDocument()
+    }
 
     resolveFilteredPage(emptyPage as never)
   })

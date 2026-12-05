@@ -12,6 +12,7 @@ import {
 import { Link } from 'react-router-dom'
 import PageLayout from '../../components/PageLayout'
 import Pagination from '../../components/Pagination/Pagination'
+import useDebouncedValue from '../../helpers/useDebouncedValue'
 import {
   createAnnouncement,
   deleteAnnouncement,
@@ -41,6 +42,7 @@ function AdminAnnouncements() {
   const updating = loading && hasLoaded
   const announcementLoadRequest = useRef(0)
   const [searchText, setSearchText] = useState('')
+  const debouncedSearchText = useDebouncedValue(searchText, 250)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [totalItems, setTotalItems] = useState<number>()
@@ -78,7 +80,7 @@ function AdminAnnouncements() {
         pageSize,
         type,
         signal,
-        searchText
+        debouncedSearchText.trim()
     )
 
     if (requestId !== announcementLoadRequest.current) {
@@ -100,9 +102,11 @@ function AdminAnnouncements() {
       setLoading(false)
     }
   }
-  }, [currentPage, pageSize, searchText])
+  }, [currentPage, pageSize, debouncedSearchText])
 
   useEffect(() => {
+    if (searchText !== debouncedSearchText) return
+
     const controller = new AbortController()
 
     void Promise.resolve().then(() => {
@@ -118,7 +122,7 @@ function AdminAnnouncements() {
       controller.abort()
       announcementLoadRequest.current += 1
     }
-  }, [announcementFilter, loadAnnouncements])
+  }, [announcementFilter, loadAnnouncements, searchText, debouncedSearchText])
 
   useLayoutEffect(() => {
     if (loading || pendingPaginationTop.current === null) {
@@ -157,7 +161,6 @@ function handleFilterChange(nextFilter: AnnouncementType | '') {
   setAnnouncementFilter(nextFilter)
   setCurrentPage(1)
   setAnnouncements([])
-  setTotalItems(undefined)
   setHasLoaded(false)
   setLoading(true)
   setError(false)
@@ -499,13 +502,24 @@ async function handleConfirmDelete() {
             <p>
               Manage current, scheduled, inactive, and expired announcements.
             </p>
+            {totalItems !== undefined && (loading || !error) && (
+              <span>
+                {totalItems}{' '}
+                {totalItems === 1 ? 'announcement' : 'announcements'}
+              </span>
+            )}
           </div>
 
           <CollectionSearch
             label="Search announcements"
-            onSearch={(query) => {
-              setSearchText(query)
+            value={searchText}
+            onChange={(value) => {
+              setSearchText(value)
               setCurrentPage(1)
+              setAnnouncements([])
+              setHasLoaded(false)
+              setLoading(true)
+              setError(false)
             }}
           />
 
@@ -531,12 +545,6 @@ async function handleConfirmDelete() {
                 </option>
               ))}
             </select>
-            {totalItems !== undefined && (
-              <span>
-                {totalItems}{' '}
-                {totalItems === 1 ? 'announcement' : 'announcements'}
-              </span>
-            )}
           </div>
         </div>
 
@@ -546,7 +554,7 @@ async function handleConfirmDelete() {
         {!loading && !error && announcements.length === 0 && (
           <CollectionState state="empty" name="announcements" description={null}>
             <p>
-              {searchText ? 'No announcements match your search.' : announcementFilter
+              {searchText.trim() ? 'No announcements match your search.' : announcementFilter
                 ? 'No announcements match the selected type.'
                 : 'No announcements have been created yet.'}
             </p>

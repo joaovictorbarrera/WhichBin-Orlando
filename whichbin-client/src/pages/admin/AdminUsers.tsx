@@ -16,6 +16,7 @@ import PageLayout from '../../components/PageLayout'
 import { useAuth } from '../../context/useAuth'
 import DeleteConfirmModal from '../../components/DeleteConfirmModal'
 import Pagination from '../../components/Pagination/Pagination'
+import useDebouncedValue from '../../helpers/useDebouncedValue'
 import {
   createPasswordResetLink,
   createUser,
@@ -54,6 +55,7 @@ function AdminUsers() {
   const navigate = useNavigate()
   const [users, setUsers] = useState<ManagedUser[]>([])
   const [searchText, setSearchText] = useState('')
+  const debouncedSearchText = useDebouncedValue(searchText, 250)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [totalItems, setTotalItems] = useState<number>()
@@ -76,13 +78,15 @@ function AdminUsers() {
   const isUpdating = isLoading && hasLoaded
 
   useEffect(() => {
+    if (searchText !== debouncedSearchText) return
+
     let isMounted = true
 
     async function loadUsers() {
       setIsLoading(true)
       setLoadError('')
       try {
-        const result = await fetchUsers(currentPage, pageSize, controller.signal, searchText)
+        const result = await fetchUsers(currentPage, pageSize, controller.signal, debouncedSearchText.trim())
         if (isMounted) {
           setUsers(result.items)
           setTotalItems(result.totalItems)
@@ -103,7 +107,7 @@ function AdminUsers() {
       isMounted = false
       controller.abort()
     }
-  }, [currentPage, pageSize, reloadCount, searchText])
+  }, [currentPage, pageSize, reloadCount, searchText, debouncedSearchText])
 
   function handlePageSizeChange(nextPageSize: number) {
     setPageSize(nextPageSize)
@@ -322,18 +326,25 @@ function AdminUsers() {
         )}
 
         <div className="admin-users-list-heading">
-          <h2>Users</h2>
-          {hasLoaded && !loadError && totalItems !== undefined && (
-            <span>{totalItems} {totalItems === 1 ? 'account' : 'accounts'}</span>
-          )}
+          <div>
+            <h2>Users</h2>
+            <p>Search accounts by name or email to manage user details and password access.</p>
+            {totalItems !== undefined && (isLoading || !loadError) && (
+              <span>{totalItems} {totalItems === 1 ? 'account' : 'accounts'}</span>
+            )}
+          </div>
         </div>
 
         <CollectionSearch
           label="Search users by name or email"
-          onSearch={(query) => {
-            if (query === searchText) return
-            setSearchText(query)
+          value={searchText}
+          onChange={(value) => {
+            setSearchText(value)
             setCurrentPage(1)
+            setUsers([])
+            setHasLoaded(false)
+            setLoadError('')
+            setIsLoading(true)
           }}
         />
 
@@ -342,7 +353,7 @@ function AdminUsers() {
         ) : !isLoading && loadError ? (
           <CollectionState state="error" name="users" onRetry={() => setReloadCount((count) => count + 1)} />
         ) : hasLoaded && !loadError && users.length === 0 ? (
-          <CollectionState state="empty" name="users" description={searchText ? "No users match your search." : "No users have been created yet."} />
+          <CollectionState state="empty" name="users" description={searchText.trim() ? "No users match your search." : "No users have been created yet."} />
         ) : hasLoaded && !loadError && users.length > 0 ? (
           <div className="admin-users-list collection-list" aria-busy={isLoading}>
             {users.map((managedUser) => (
