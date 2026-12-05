@@ -1,11 +1,11 @@
 import CollectionState from '../../components/CollectionState'
+import CollectionSearch from '../../components/CollectionSearch'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   FiArrowLeft,
   FiBox,
   FiEdit,
   FiPlus,
-  FiSearch,
   FiTrash2,
   FiX,
 } from 'react-icons/fi'
@@ -13,6 +13,7 @@ import { FaRecycle } from 'react-icons/fa'
 import { Link } from 'react-router-dom'
 import PageLayout from '../../components/PageLayout'
 import Pagination from '../../components/Pagination/Pagination'
+import useDebouncedValue from '../../helpers/useDebouncedValue'
 import DeleteConfirmModal from '../../components/DeleteConfirmModal'
 import {
   createItem,
@@ -31,10 +32,10 @@ function AdminItems() {
   const [items, setItems] = useState<Item[]>([])
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
-  const [totalItems, setTotalItems] = useState(0)
+  const [totalItems, setTotalItems] = useState<number>()
 
   const [searchText, setSearchText] = useState('')
-  const [debouncedSearchText, setDebouncedSearchText] = useState('')
+  const debouncedSearchText = useDebouncedValue(searchText, 250)
   const [filter, setFilter] = useState<FilterOption>('all')
   const [loading, setLoading] = useState(true)
   const [hasLoaded, setHasLoaded] = useState(false)
@@ -81,15 +82,8 @@ function AdminItems() {
   }
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearchText(searchText)
-      setPage(1)
-    }, 250)
+    if (searchText !== debouncedSearchText) return
 
-    return () => clearTimeout(timer)
-  }, [searchText])
-
-  useEffect(() => {
     const controller = new AbortController()
     let isMounted = true
 
@@ -145,7 +139,7 @@ function AdminItems() {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [debouncedSearchText, filter, refreshKey, page, pageSize])
+  }, [searchText, debouncedSearchText, filter, refreshKey, page, pageSize])
 
   function resetForm() {
     setName('')
@@ -463,31 +457,24 @@ function AdminItems() {
       )}
 
       <section className="admin-items-list-section" aria-labelledby="items-list-heading">
-        <section className="admin-items-controls" aria-label="Search and filter items">
-          <form
-            className="admin-items-search"
-            onSubmit={(event) => event.preventDefault()}
-          >
-            <FiSearch className="admin-items-search-icon" aria-hidden="true" />
-            <input
-              type="text"
-              placeholder="Search items (e.g., plastic bottle, cardboard, battery)..."
-              value={searchText}
-              onChange={(event) => changeSearchText(event.target.value)}
-              aria-label="Search items"
-            />
-            {searchText && (
-              <button
-                type="button"
-                className="admin-items-search-clear"
-                onClick={() => changeSearchText('')}
-                aria-label="Clear search text"
-              >
-                <FiX aria-hidden="true" />
-              </button>
+        <div className="admin-items-list-heading">
+          <div>
+            <h2 id="items-list-heading">Items</h2>
+            <p>Items shown in public search and detail pages.</p>
+            {totalItems !== undefined && (loading || !loadError) && (
+              <span>{totalItems} {totalItems === 1 ? 'item' : 'items'}</span>
             )}
-          </form>
+          </div>
+        </div>
 
+        <CollectionSearch
+          label="Search items"
+          placeholder="Search items (e.g., plastic bottle, cardboard, battery)..."
+          value={searchText}
+          onChange={changeSearchText}
+        />
+
+        <section className="admin-items-controls" aria-label="Filter items">
           <div
             className="admin-items-filters"
             role="group"
@@ -521,16 +508,6 @@ function AdminItems() {
             </button>
           </div>
         </section>
-
-        <div className="admin-items-list-heading">
-          <div>
-            <h2 id="items-list-heading">Items</h2>
-            <p>Items shown in public search and detail pages.</p>
-          </div>
-          {!loading && !loadError && hasLoaded ? (
-            <span>{totalItems} {totalItems === 1 ? 'item' : 'items'}</span>
-          ) : null}
-        </div>
 
       {loading && !hasLoaded && <CollectionState state="loading" name="items" />}
       {!loading && loadError && <CollectionState state="error" name="items" onRetry={() => setRefreshKey((key) => key + 1)} />}

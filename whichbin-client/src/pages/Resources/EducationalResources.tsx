@@ -21,6 +21,7 @@ import {
 } from '../../services/triviaService'
 import PageLayout from '../../components/PageLayout'
 import Pagination from '../../components/Pagination/Pagination'
+import useDebouncedValue from '../../helpers/useDebouncedValue'
 import './EducationalResources.css'
 import '../Announcements/Announcements.css'
 
@@ -40,11 +41,14 @@ function EducationalResources() {
   const [triviaRefresh, setTriviaRefresh] = useState(0)
   const [lastResourceTotal, setLastResourceTotal] = useState<number | null>(null)
   const [lastTriviaTotal, setLastTriviaTotal] = useState<number | null>(null)
+  const [loadedResourceSearchText, setLoadedResourceSearchText] = useState('')
+  const [loadedTriviaSearchText, setLoadedTriviaSearchText] = useState('')
 
   const [filter, setFilter] = useState<ResourceFilter>('all')
 
   // Article pagination
   const [searchText, setSearchText] = useState('')
+  const debouncedSearchText = useDebouncedValue(searchText, 250)
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(6)
 
@@ -54,10 +58,12 @@ function EducationalResources() {
 
   // Load paginated educational articles
   useEffect(() => {
-    const controller = new AbortController()
-    const key = `${currentPage}:${pageSize}:${resourceRefresh}:${searchText}`
+    if (searchText !== debouncedSearchText) return
 
-    getResources(currentPage, pageSize, controller.signal, searchText)
+    const controller = new AbortController()
+    const key = `${currentPage}:${pageSize}:${resourceRefresh}:${debouncedSearchText}`
+
+    getResources(currentPage, pageSize, controller.signal, debouncedSearchText.trim())
       .then((result) => {
         if (controller.signal.aborted) {
           return
@@ -65,6 +71,7 @@ function EducationalResources() {
 
         if (result) {
           setLastResourceTotal(result.totalItems)
+          setLoadedResourceSearchText(debouncedSearchText.trim())
           setResourcesResult({
             key,
             status: 'success',
@@ -86,18 +93,20 @@ function EducationalResources() {
     return () => {
       controller.abort()
     }
-  }, [currentPage, pageSize, resourceRefresh, searchText])
+  }, [currentPage, pageSize, resourceRefresh, searchText, debouncedSearchText])
 
   // Load paginated trivia challenges
   useEffect(() => {
+    if (searchText !== debouncedSearchText) return
+
     const controller = new AbortController()
-    const key = `${triviaCurrentPage}:${triviaPageSize}:${triviaRefresh}:${searchText}`
+    const key = `${triviaCurrentPage}:${triviaPageSize}:${triviaRefresh}:${debouncedSearchText}`
 
     getPaginatedTriviaChallenges(
       triviaCurrentPage,
       triviaPageSize,
       controller.signal,
-      searchText
+      debouncedSearchText.trim()
     )
       .then((result) => {
         if (controller.signal.aborted) {
@@ -106,6 +115,7 @@ function EducationalResources() {
 
         if (result) {
           setLastTriviaTotal(result.totalItems)
+          setLoadedTriviaSearchText(debouncedSearchText.trim())
           setTriviaResult({
             key,
             status: 'success',
@@ -127,7 +137,7 @@ function EducationalResources() {
     return () => {
       controller.abort()
     }
-  }, [triviaCurrentPage, triviaPageSize, triviaRefresh, searchText])
+  }, [triviaCurrentPage, triviaPageSize, triviaRefresh, searchText, debouncedSearchText])
 
   // Article pagination handlers
   function handlePageChange(page: number) {
@@ -191,11 +201,11 @@ function EducationalResources() {
   const showArticles = filter === 'all' || filter === 'articles'
   const showTrivia = filter === 'all' || filter === 'trivia'
   const currentResourcesResult =
-    resourcesResult?.key === `${currentPage}:${pageSize}:${resourceRefresh}:${searchText}`
+    resourcesResult?.key === `${currentPage}:${pageSize}:${resourceRefresh}:${debouncedSearchText}`
       ? resourcesResult
       : null
   const currentTriviaResult =
-    triviaResult?.key === `${triviaCurrentPage}:${triviaPageSize}:${triviaRefresh}:${searchText}`
+    triviaResult?.key === `${triviaCurrentPage}:${triviaPageSize}:${triviaRefresh}:${debouncedSearchText}`
       ? triviaResult
       : null
   const resourcesLoading = currentResourcesResult === null
@@ -233,10 +243,13 @@ function EducationalResources() {
 
       <CollectionSearch
         label="Search resources"
-        onSearch={(query) => {
-          setSearchText(query)
+        value={searchText}
+        onChange={(value) => {
+          setSearchText(value)
           setCurrentPage(1)
           setTriviaCurrentPage(1)
+          setResourcesResult(null)
+          setTriviaResult(null)
         }}
       />
 
@@ -274,7 +287,7 @@ function EducationalResources() {
           {resourcesLoading && !resourcesUpdating && <CollectionState state="loading" name="resources" />}
           {!resourcesLoading && resourcesFailed && <CollectionState state="error" name="resources" onRetry={() => setResourceRefresh((key) => key + 1)} />}
           {!resourcesLoading && !resourcesFailed && resources.length === 0 && (
-            <CollectionState state="empty" name="resources" description={searchText ? "No articles match your search." : "No articles are available right now."} />
+            <CollectionState state="empty" name="resources" description={searchText.trim() ? "No articles match your search." : "No articles are available right now."} />
           )}
 
           <div className="resources-list collection-list">
@@ -315,7 +328,7 @@ function EducationalResources() {
               </>
             )}
           </div>
-          {totalItems !== null && (
+          {totalItems !== null && loadedResourceSearchText === searchText.trim() && (
             <Pagination
               currentPage={currentPage}
               totalItems={totalItems}
@@ -337,7 +350,7 @@ function EducationalResources() {
           {triviaLoading && !triviaUpdating && <CollectionState state="loading" name="trivia challenges" />}
           {!triviaLoading && triviaFailed && <CollectionState state="error" name="trivia challenges" onRetry={() => setTriviaRefresh((key) => key + 1)} />}
           {!triviaLoading && !triviaFailed && triviaChallenges.length === 0 && (
-            <CollectionState state="empty" name="trivia challenges" description={searchText ? "No trivia challenges match your search." : "No trivia challenges are available right now."} />
+            <CollectionState state="empty" name="trivia challenges" description={searchText.trim() ? "No trivia challenges match your search." : "No trivia challenges are available right now."} />
           )}
 
           <div className="resources-list collection-list">
@@ -376,7 +389,7 @@ function EducationalResources() {
               </>
             )}
           </div>
-          {triviaTotalItems !== null && (
+          {triviaTotalItems !== null && loadedTriviaSearchText === searchText.trim() && (
             <Pagination
               currentPage={triviaCurrentPage}
               totalItems={triviaTotalItems}

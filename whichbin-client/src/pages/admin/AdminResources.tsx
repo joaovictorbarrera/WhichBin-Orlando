@@ -16,6 +16,8 @@ import { Link } from 'react-router-dom'
 import PageLayout from '../../components/PageLayout'
 import DeleteConfirmModal from '../../components/DeleteConfirmModal'
 import Pagination from '../../components/Pagination/Pagination'
+import { isAbortError } from '../../helpers/ErrorHelper'
+import useDebouncedValue from '../../helpers/useDebouncedValue'
 import {
         createResource,
         deleteResource,
@@ -137,6 +139,7 @@ export default function AdminResources() {
         const resourcesUpdating = loading && resourcesHasLoaded
 
         const [searchText, setSearchText] = useState('')
+        const debouncedSearchText = useDebouncedValue(searchText, 250)
         const [currentPage, setCurrentPage] = useState(1)
         const [pageSize, setPageSize] = useState(10)
         const [totalItems, setTotalItems] = useState<number | null>(null)
@@ -217,6 +220,8 @@ export default function AdminResources() {
         const [deleting, setDeleting] = useState(false)
 
         useEffect(() => {
+                if (searchText !== debouncedSearchText) return
+
                 const controller = new AbortController()
 
                 async function loadTriviaChallenges() {
@@ -228,7 +233,7 @@ export default function AdminResources() {
                                         triviaCurrentPage,
                                         triviaPageSize,
                                         controller.signal,
-                                        searchText
+                                        debouncedSearchText.trim()
                                 )
 
                                 if (controller.signal.aborted) {
@@ -278,36 +283,49 @@ export default function AdminResources() {
                 return () => {
                         controller.abort()
                 }
-        }, [triviaCurrentPage, triviaPageSize, triviaRefresh, searchText])
+        }, [triviaCurrentPage, triviaPageSize, triviaRefresh, searchText, debouncedSearchText])
 
         useEffect(() => {
+                if (searchText !== debouncedSearchText) return
+
                 const controller = new AbortController()
 
                 async function loadResources() {
                         setLoading(true)
                         setError(false)
 
-                        const result = await getAdminResources(
-                                currentPage,
-                                pageSize,
-                                controller.signal,
-                                searchText
-                        )
+                        try {
+                                const result = await getAdminResources(
+                                        currentPage,
+                                        pageSize,
+                                        controller.signal,
+                                        debouncedSearchText.trim()
+                                )
 
-                        if (controller.signal.aborted) {
-                                return
-                        }
+                                if (controller.signal.aborted) {
+                                        return
+                                }
 
-                        if (result === null) {
+                                if (result === null) {
+                                        setError(true)
+                                        setResources([])
+                                } else {
+                                        setResources(result.items ?? [])
+                                        setTotalItems(result.totalItems)
+                                        setResourcesHasLoaded(true)
+                                }
+                        } catch (requestError) {
+                                if (controller.signal.aborted || isAbortError(requestError)) {
+                                        return
+                                }
+
                                 setError(true)
                                 setResources([])
-                        } else {
-                                setResources(result.items ?? [])
-                                setTotalItems(result.totalItems)
-                                setResourcesHasLoaded(true)
+                        } finally {
+                                if (!controller.signal.aborted) {
+                                        setLoading(false)
+                                }
                         }
-
-                        setLoading(false)
                 }
 
                 loadResources()
@@ -315,7 +333,7 @@ export default function AdminResources() {
                 return () => {
                         controller.abort()
                 }
-        }, [currentPage, pageSize, resourceRefresh, searchText])
+        }, [currentPage, pageSize, resourceRefresh, searchText, debouncedSearchText])
 
         function handlePageChange(page: number) {
                 setCurrentPage(page)
@@ -987,6 +1005,24 @@ export default function AdminResources() {
                                                         </p>
                                                 </div>
                                         </div>
+                                        <CollectionSearch
+                                                label="Search resources"
+                                                value={searchText}
+                                                disabled={Boolean(editingResource || editingTrivia || editingTriviaChallenge) || showChallengeForm}
+                                                onChange={(value) => {
+                                                        setSearchText(value)
+                                                        setCurrentPage(1)
+                                                        setTriviaCurrentPage(1)
+                                                        setResources([])
+                                                        setResourcesHasLoaded(false)
+                                                        setLoading(true)
+                                                        setError(false)
+                                                        setTriviaChallenges([])
+                                                        setTriviaHasLoaded(false)
+                                                        setTriviaLoading(true)
+                                                        setTriviaError(false)
+                                                }}
+                                        />
                                         <button
                                                 type="button"
                                                 className="admin-resource-add"
@@ -998,18 +1034,7 @@ export default function AdminResources() {
                                         </button>
                                 </section>
 
-                                <CollectionSearch
-                                  label="Search resources"
-                                  disabled={Boolean(editingResource || editingTrivia || editingTriviaChallenge) || showChallengeForm}
-                                  onSearch={(query) => {
-                                    setSearchText(query)
-                                    setCurrentPage(1)
-                                    setTriviaCurrentPage(1)
-                                  }}
-                                />
-
                                 <div className="admin-resources-content">
-
                                         {showAddForm && !editingResource && (
                                                 <div className="admin-resource-new-form">
                                                         <ResourceForm {...{ editingResource, handleAddResource, handleCancelAdd, saving, title, setTitle, description, setDescription, content, setContent, pdfUrl, setPdfUrl, styleType, setStyleType, showStyleDropdown, setShowStyleDropdown, selectedStyle, styleOptions, sections, setSections, sectionStyleOptions, handleStyleSelect, handleSectionChange, handleAddSection, handleRemoveSection, handleMoveSectionUp, handleMoveSectionDown, formError }} isEditing={false} />
@@ -1020,13 +1045,13 @@ export default function AdminResources() {
                                                 <div>
                                                         <h2>Educational Resources</h2>
                                                         <p>Manage articles available to WhichBin Orlando residents.</p>
+                                                        {totalItems !== null && (loading || !error) && (
+                                                                <span>
+                                                                        {totalItems ?? 0}{' '}
+                                                                        {totalItems === 1 ? 'resource' : 'resources'}
+                                                                </span>
+                                                        )}
                                                 </div>
-                                                {!loading && !error && (
-                                                        <span>
-                                                                {totalItems ?? 0}{' '}
-                                                                {totalItems === 1 ? 'resource' : 'resources'}
-                                                        </span>
-                                                )}
                                         </div>
 
                                         {loading && !resourcesHasLoaded && (
@@ -1134,7 +1159,7 @@ export default function AdminResources() {
                                                 </div>
                                         )}
 
-                                        {totalItems !== null && (
+                                        {resourcesHasLoaded && totalItems !== null && (
                                                 <Pagination
                                                         currentPage={currentPage}
                                                         totalItems={totalItems}
@@ -1525,7 +1550,7 @@ export default function AdminResources() {
                                                 </div>
                                         )}
 
-                                        {triviaTotalItems !== null && (
+                                        {triviaHasLoaded && triviaTotalItems !== null && (
                                                         <Pagination
                                                                 currentPage={triviaCurrentPage}
                                                                 totalItems={triviaTotalItems}
