@@ -36,6 +36,7 @@ public class UserController {
 
     @GetMapping
     public ResponseEntity<PaginatedResponse<UserResponse>> getAllUsers(
+            @RequestParam(name = "searchText", defaultValue = "") String searchText,
             @RequestParam(name = "page", defaultValue = "1") int page,
             @RequestParam(name = "pageSize", defaultValue = "5") int pageSize
     ) {
@@ -46,7 +47,7 @@ public class UserController {
             );
         }
 
-        return ResponseEntity.ok(userService.getUsers(page, pageSize));
+        return ResponseEntity.ok(userService.getUsers(page, pageSize, searchText));
     }
 
     @GetMapping("/{id}")

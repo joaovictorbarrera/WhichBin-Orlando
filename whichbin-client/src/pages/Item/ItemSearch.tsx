@@ -1,9 +1,9 @@
 import CollectionState from '../../components/CollectionState'
+import CollectionSearch from '../../components/CollectionSearch'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   FiSearch,
-  FiX,
   FiTrash2,
   FiBox,
   FiChevronRight,
@@ -11,6 +11,7 @@ import {
 import { FaRecycle } from 'react-icons/fa'
 import PageLayout from '../../components/PageLayout'
 import Pagination from '../../components/Pagination/Pagination'
+import useDebouncedValue from '../../helpers/useDebouncedValue'
 import { fetchItems, type Item } from '../../services/itemService'
 import { isAbortError } from '../../helpers/ErrorHelper'
 import './ItemSearch.css'
@@ -19,7 +20,7 @@ type FilterOption = 'all' | 'recyclable' | 'non-recyclable'
 
 function ItemSearch() {
   const [searchText, setSearchText] = useState('')
-  const [debouncedSearchText, setDebouncedSearchText] = useState('')
+  const debouncedSearchText = useDebouncedValue(searchText, 250)
   const [filter, setFilter] = useState<FilterOption>('all')
   const [items, setItems] = useState<Item[]>([])
   const [page, setPage] = useState(1)
@@ -60,15 +61,8 @@ function ItemSearch() {
   }
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearchText(searchText)
-      setPage(1)
-    }, 250)
+    if (searchText !== debouncedSearchText) return
 
-    return () => clearTimeout(timer)
-  }, [searchText])
-
-  useEffect(() => {
     const controller = new AbortController()
     let isMounted = true
 
@@ -124,7 +118,7 @@ function ItemSearch() {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [debouncedSearchText, filter, refreshKey, page, pageSize])
+  }, [searchText, debouncedSearchText, filter, refreshKey, page, pageSize])
 
   return (
     <PageLayout className="item-search-page" width="wide">
@@ -142,30 +136,12 @@ function ItemSearch() {
       </div>
 
       <section className="item-search-controls" aria-label="Search and filter items">
-        <form
-          className="item-search-input-wrapper"
-          onSubmit={(e) => e.preventDefault()}
-        >
-          <FiSearch className="item-search-input-icon" aria-hidden="true" />
-          <input
-            type="text"
-            className="item-search-input"
-            placeholder="Search items (e.g., plastic bottle, cardboard, battery)..."
-            value={searchText}
-            onChange={(e) => changeSearchText(e.target.value)}
-            aria-label="Search items"
-          />
-          {searchText && (
-            <button
-              type="button"
-              className="item-search-clear-btn"
-              onClick={() => changeSearchText('')}
-              aria-label="Clear search text"
-            >
-              <FiX aria-hidden="true" />
-            </button>
-          )}
-        </form>
+        <CollectionSearch
+          label="Search items"
+          placeholder="Search items (e.g., plastic bottle, cardboard, battery)..."
+          value={searchText}
+          onChange={changeSearchText}
+        />
 
         <div
           className="item-search-filters"

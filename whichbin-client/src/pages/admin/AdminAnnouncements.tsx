@@ -1,3 +1,4 @@
+import CollectionSearch from '../../components/CollectionSearch'
 import CollectionState from '../../components/CollectionState'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -11,6 +12,7 @@ import {
 import { Link } from 'react-router-dom'
 import PageLayout from '../../components/PageLayout'
 import Pagination from '../../components/Pagination/Pagination'
+import useDebouncedValue from '../../helpers/useDebouncedValue'
 import {
   createAnnouncement,
   deleteAnnouncement,
@@ -39,6 +41,9 @@ function AdminAnnouncements() {
   const [error, setError] = useState(false)
   const updating = loading && hasLoaded
   const announcementLoadRequest = useRef(0)
+  const [searchText, setSearchText] = useState('')
+  const debouncedSearchText = useDebouncedValue(searchText, 250)
+  const [loadedSearchText, setLoadedSearchText] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
   const [totalItems, setTotalItems] = useState<number>()
@@ -75,7 +80,8 @@ function AdminAnnouncements() {
         currentPage,
         pageSize,
         type,
-        signal
+        signal,
+        debouncedSearchText.trim()
     )
 
     if (requestId !== announcementLoadRequest.current) {
@@ -84,6 +90,7 @@ function AdminAnnouncements() {
 
     setAnnouncements(result.items)
     setTotalItems(result.totalItems)
+    setLoadedSearchText(debouncedSearchText.trim())
     setHasLoaded(true)
   } catch {
     if (requestId !== announcementLoadRequest.current) {
@@ -97,9 +104,11 @@ function AdminAnnouncements() {
       setLoading(false)
     }
   }
-  }, [currentPage, pageSize])
+  }, [currentPage, pageSize, debouncedSearchText])
 
   useEffect(() => {
+    if (searchText !== debouncedSearchText) return
+
     const controller = new AbortController()
 
     void Promise.resolve().then(() => {
@@ -115,7 +124,7 @@ function AdminAnnouncements() {
       controller.abort()
       announcementLoadRequest.current += 1
     }
-  }, [announcementFilter, loadAnnouncements])
+  }, [announcementFilter, loadAnnouncements, searchText, debouncedSearchText])
 
   useLayoutEffect(() => {
     if (loading || pendingPaginationTop.current === null) {
@@ -154,7 +163,6 @@ function handleFilterChange(nextFilter: AnnouncementType | '') {
   setAnnouncementFilter(nextFilter)
   setCurrentPage(1)
   setAnnouncements([])
-  setTotalItems(undefined)
   setHasLoaded(false)
   setLoading(true)
   setError(false)
@@ -496,7 +504,26 @@ async function handleConfirmDelete() {
             <p>
               Manage current, scheduled, inactive, and expired announcements.
             </p>
+            {totalItems !== undefined && (loading || !error) && (
+              <span>
+                {totalItems}{' '}
+                {totalItems === 1 ? 'announcement' : 'announcements'}
+              </span>
+            )}
           </div>
+
+          <CollectionSearch
+            label="Search announcements"
+            value={searchText}
+            onChange={(value) => {
+              setSearchText(value)
+              setCurrentPage(1)
+              setAnnouncements([])
+              setHasLoaded(false)
+              setLoading(true)
+              setError(false)
+            }}
+          />
 
           <div className="admin-announcements-list-tools">
             <label htmlFor="admin-announcements-type-filter">Type</label>
@@ -520,12 +547,6 @@ async function handleConfirmDelete() {
                 </option>
               ))}
             </select>
-            {totalItems !== undefined && (
-              <span>
-                {totalItems}{' '}
-                {totalItems === 1 ? 'announcement' : 'announcements'}
-              </span>
-            )}
           </div>
         </div>
 
@@ -535,7 +556,7 @@ async function handleConfirmDelete() {
         {!loading && !error && announcements.length === 0 && (
           <CollectionState state="empty" name="announcements" description={null}>
             <p>
-              {announcementFilter
+              {searchText.trim() ? 'No announcements match your search.' : announcementFilter
                 ? 'No announcements match the selected type.'
                 : 'No announcements have been created yet.'}
             </p>
@@ -636,7 +657,7 @@ async function handleConfirmDelete() {
               </>
             )}
           </div>
-          {totalItems !== undefined && (
+          {totalItems !== undefined && loadedSearchText === searchText.trim() && (
             <Pagination
               currentPage={currentPage}
               totalItems={totalItems}

@@ -250,12 +250,16 @@
 
 .admin-users-list-heading {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
   margin-top: 2rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--color-border-soft);
+}
+
+.admin-users-list-heading > div {
+  min-width: 0;
 }
 
 .admin-users-list-heading h2 {
@@ -264,9 +268,21 @@
   font-size: 1.3rem;
 }
 
-.admin-users-list-heading span {
+.admin-users-list-heading p {
+  margin: 0.4rem 0 0;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.admin-users-list-heading > div > span {
+  display: block;
+  margin-top: 0.4rem;
   color: var(--color-text-subtle);
   font-size: 0.875rem;
+}
+
+.admin-users-list-heading + .collection-search {
+  margin-top: 1.25rem;
 }
 
 .admin-users-status {
