@@ -2,6 +2,14 @@
 
 WhichBin Orlando helps Orlando residents find recycling and disposal guidance for household items. The React frontend is hosted on Vercel; the Spring Boot API and MySQL database run in Docker on the Jenkins deployment host.
 
+## Developer documentation
+
+The complete [WhichBin Orlando Developer Documentation](docs/WhichBin%20Orlando%C2%A0Developer%20Documentation.pdf) PDF is available in the `docs` folder.
+
+## Demonstration video
+
+Watch the [WhichBin Orlando demonstration video](https://youtu.be/kiG_SrLL74Q) on YouTube.
+
 ## Features
 
 - **Items:** Search household items for recycling and disposal guidance.
